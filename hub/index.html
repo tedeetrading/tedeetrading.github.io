@@ -237,6 +237,11 @@
   .sbar { display:flex; align-items:center; justify-content:space-between; padding:8px 12px 12px; gap:8px; }
   .sflip { background:none; border:1px solid var(--line); color:var(--txt); border-radius:999px; padding:4px 10px; cursor:pointer; font-size:13px; }
   .sface.bk .row { display:flex; gap:8px; } .sface.bk .row .muted { min-width:78px; }
+  .seg { display:inline-flex; gap:2px; flex-wrap:wrap; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:14px; margin:0 0 16px; }
+  .seg button { background:none; border:0; color:var(--dim); padding:7px 14px; border-radius:10px; cursor:pointer; font-size:14px; font-weight:600; transition:background .15s,color .15s; }
+  .seg button:hover { color:var(--txt); background:#1f1c19; }
+  .seg button.on { color:#111; background:linear-gradient(180deg,var(--sun),#f2b31f); box-shadow:0 1px 3px rgba(0,0,0,.4); }
+  .seg button .n { opacity:.6; font-weight:500; margin-left:4px; }
 </style>
 </head>
 <body>
@@ -669,10 +674,10 @@ const TABS = {
     const counts = k => k === 'alle' ? man.length : man.filter(i => stat(i.file) === k).length;
     const draw = () => {
       const L = items(), it = L[idx];
-      const tabsF = ['open','feedback','akkoord','afgekeurd','alle'].map(k => `<button class="niche ${k===filter?'set':''}" data-f="${k}">${k==='alle'?'Alle':lab[k]} (${counts(k)})</button>`).join(' ');
-      if (!it) { $('#view').innerHTML = `<h2>Controle</h2><p>${tabsF}</p><p class="muted">Niets in deze lijst. ${filter==='open'?'Alles is gecontroleerd 🎉':''}</p>`; bind(); return; }
+      const tabsF = ['open','feedback','akkoord','afgekeurd','alle'].map(k => `<button class="${k===filter?'on':''}" data-f="${k}">${k==='alle'?'Alle':lab[k]}<span class="n">${counts(k)}</span></button>`).join('');
+      if (!it) { $('#view').innerHTML = `<h2>Controle</h2><div class="seg">${tabsF}</div><p class="muted">Niets in deze lijst. ${filter==='open'?'Alles is gecontroleerd 🎉':''}</p>`; bind(); return; }
       const hist = (log[it.file] || []).map(t => `<div>${esc(t.taak.replace(/^🎬 /,''))}${t.klaar && /Feedback/.test(t.taak) ? ' · ✅ verwerkt' : ''}</div>`).join('');
-      $('#view').innerHTML = `<h2>Controle</h2><p>${tabsF}</p>
+      $('#view').innerHTML = `<h2>Controle</h2><div class="seg">${tabsF}</div>
       <div class="rv"><div>
         <video id="rvv" src="review/${encodeURI(it.file)}" controls autoplay loop playsinline></video>
       </div><div>
