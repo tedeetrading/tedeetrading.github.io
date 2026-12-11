@@ -217,6 +217,25 @@
   #qpanel .qi button { background:none; border:0; color:var(--dim); cursor:pointer; font-size:14px; }
   body:has(#pbar:not([hidden])) main { padding-bottom:calc(150px + env(safe-area-inset-bottom)); }
   @media (max-width:700px){ #qpanel { width:100vw; bottom:0; } }
+  .sgrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:16px; max-width:900px; }
+  @media (max-width:900px){ .sgrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media (max-width:520px){ .sgrid { grid-template-columns:1fr; } }
+  .scard { perspective:1200px; cursor:default; }
+  .scard .flip { position:relative; transition:transform .5s; transform-style:preserve-3d; }
+  .scard.back .flip { transform:rotateY(180deg); }
+  .sface { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; backface-visibility:hidden; -webkit-backface-visibility:hidden; display:flex; flex-direction:column; }
+  .sface.bk { position:absolute; inset:0; transform:rotateY(180deg); padding:16px; gap:8px; overflow:auto; }
+  .scard.today .sface { border-color:var(--sun); }
+  .scard.sel .sface { outline:2px solid var(--sun); outline-offset:-2px; }
+  .svid { position:relative; aspect-ratio:9/16; background:#000; display:flex; align-items:center; justify-content:center; }
+  .svid video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  .svid .sph { color:var(--dim); font-size:13px; text-align:center; padding:12px; }
+  .svid .splay { position:absolute; width:64px; height:64px; border-radius:50%; border:0; background:rgba(255,196,46,.92); color:#111; font-size:26px; cursor:pointer; }
+  .svid .sdate { position:absolute; top:10px; left:10px; background:rgba(0,0,0,.6); padding:2px 8px; border-radius:999px; font-size:12px; }
+  .sinfo { padding:10px 12px 4px; font-weight:600; }
+  .sbar { display:flex; align-items:center; justify-content:space-between; padding:8px 12px 12px; gap:8px; }
+  .sflip { background:none; border:1px solid var(--line); color:var(--txt); border-radius:999px; padding:4px 10px; cursor:pointer; font-size:13px; }
+  .sface.bk .row { display:flex; gap:8px; } .sface.bk .row .muted { min-width:78px; }
 </style>
 </head>
 <body>
@@ -481,6 +500,7 @@ const TABS = {
       if (F.startsWith('stijl:')) return l.filter(x => x.niche === F.slice(6));
       return l; };
     vids = applyF(allV); sh = applyF(sh || []);
+    const SV = new Set(); if (MODE === 'shorts') { try { const { data: sf } = await sb.storage.from('hub-songs').list('shorts', { limit: 1000 }); (sf || []).forEach(f => SV.add(f.name)); } catch (e) {} }
     const FL = { nieuw:'Laatst toegevoegd', alles:'Alles', klaar:'Klaar', open:'Nog maken' };
     const fLabel = F.startsWith('stijl:') ? F.slice(6) : (FL[F] || 'Op datum');
     const stijlen = MODE === 'shorts' ? [] : [...new Set(allV.map(v => v.niche).filter(Boolean))].sort();
@@ -498,6 +518,22 @@ const TABS = {
     const sRows = sep((sh||[]).map(x => ({ d: x.datum, x })), 5, ({ d, x }) =>
       `<tr data-id="${x.id}" class="${d===today?'today':''}"><td class="c-date ${d===today?'b':''}">${nlDatum(d)}${d===today?' (vandaag)':''}</td>
         <td class="c-len">${esc(x.tijd)}</td>${kanaalCell('short')}<td class="c-video"><div class="vrow">${titleCell('hub_shorts', x)}</div></td><td class="c-status">${statusTag('hub_shorts', x)}</td>${moreCell('hub_shorts', x, {kanaal: kanalen('short').join(', '), lenLabel:'Tijd', len: x.tijd})}</tr>`);
+    const sCards = (sh||[]).map(x => { const d = x.datum, has = SV.has(x.id + '.mp4'), m = esc(JSON.stringify({id:x.id}));
+      return `<div class="scard ${d===today?'today':''}" data-id="${x.id}"><div class="flip">
+        <div class="sface fr"><div class="svid" ${has ? `data-vid="shorts/${x.id}.mp4"` : ''}>${has ? '<button class="splay" title="Afspelen">▶</button>' : '<div class="sph">Nog geen video</div>'}
+          <span class="sdate">${nlDatum(d)} · ${esc(x.tijd||'')}</span></div>
+          <div class="sinfo">${titleCell('hub_shorts', x)}</div>
+          <div class="sbar">${statusTag('hub_shorts', x)}<button class="sflip" title="Omdraaien: details">↻ Details</button></div></div>
+        <div class="sface bk"><div style="font-weight:700;color:var(--sun)">${esc(x.titel||'')}</div>
+          <div class="row"><span class="muted">Datum</span><span>${nlDatum(d)}${d===today?' (vandaag)':''}</span></div>
+          <div class="row"><span class="muted">Tijd</span><span>${esc(x.tijd||'')}</span></div>
+          <div class="row"><span class="muted">Kanalen</span><span class="icons">${kanalen('short').map(k => `<span title="${k}" class="ic">${ICON[k]}</span>`).join(' ')}</span></div>
+          <div class="row"><span class="muted">Status</span>${statusTag('hub_shorts', x)}</div>
+          <div class="row"><span class="muted">YouTube-ID</span><span data-t="hub_shorts" data-m="${m}" data-f="youtube_id" data-ph="(plakken)" class="idtag">${esc(x.youtube_id||'')}</span></div>
+          <div class="row"><span class="muted">Notitie</span><span data-t="hub_shorts" data-m="${m}" data-f="notitie" data-ph="(toevoegen)" class="idtag">${esc(x.notitie||'')}</span></div>
+          ${x.youtube_id ? `<div class="morebtns"><a class="btn" href="https://studio.youtube.com/video/${x.youtube_id}/edit" target="_blank" rel="noopener">Open in Studio</a> <a class="btn ghost" href="https://youtube.com/shorts/${x.youtube_id}" target="_blank" rel="noopener">Bekijk op YouTube</a></div>` : '<div class="muted">Nog niet op YouTube.</div>'}
+          <div style="flex:1"></div><div class="sbar" style="padding:0">${has ? '<span class="muted">Video in de Hub ✓</span>' : '<span class="muted">Nog geen video</span>'}<button class="sflip">↻ Terug</button></div></div>
+      </div></div>`; }).join('');
     const bar = title => `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
         <h2 style="margin:0">${title}</h2><span class="spacer"></span><div class="tbar">
         <button class="btn ghost" id="shiftMin">◀ 1 dag<span class="lg"> eerder</span></button>
@@ -519,14 +555,14 @@ const TABS = {
       : kpi(V, [['Sets', V.filter(v => v.soort !== 'song' && !/uurmix/i.test(v.titel))], ['Uurmixen', V.filter(v => /uurmix/i.test(v.titel))], ['Songs', V.filter(v => v.soort === 'song')]]);
     const note = '<p class="muted">Titel met ↗ = staat op YouTube: klik om hem in Studio te openen. Status wijzigen: klik op het label, typ, Enter. YouTube-ID plakken: via ⋯ achter de regel.</p>';
     $('#view').innerHTML = MODE === 'shorts'
-      ? bar('Shorts — 3 per dag') + kpiHtml + `<table><tr><th>Datum</th><th>Tijd</th><th style="text-align:center">Kanaal</th><th>Short</th><th>Status</th></tr>${sRows}</table>` + note
+      ? bar('Shorts') + kpiHtml + `<div class="sgrid">${sCards}</div>` + '<p class="muted">Klik op ▶ om een short te bekijken. ↻ Details draait de kaart om. Status, YouTube-ID en notitie: klik, typ, Enter.</p>'
       : bar("Planning: dag 1–60") + kpiHtml + `<table><tr><th>Dag</th><th style="text-align:center">Kanaal</th><th>Video</th><th>Stijl</th><th>Lengte</th><th style="position:relative">Status<button class="shufbtn" id="shufBtn" title="Shuffle: alles in willekeurige volgorde afspelen"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.9 3.9-1.25-1.67L13.4 6H17V3zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-3.6L5.6 8H3V6zm0 10h2.6l2.15-2.87L9 14.8 7.4 18H3v-2z"/></svg></button></th></tr>${vRows}</table>` + note;
     let selecting = false, sel = [];
     const tabel = MODE === 'shorts' ? 'hub_shorts' : 'hub_videos';
     const upd = () => { $('#swapBtn').textContent = `Omwisselen (${sel.length}/2)`; $('#swapBtn').disabled = sel.length !== 2; };
     $('#selBtn').onclick = () => {
       selecting = !selecting; sel = [];
-      $('#view').querySelectorAll('tr.sel').forEach(t => t.classList.remove('sel'));
+      $('#view').querySelectorAll('.sel').forEach(t => t.classList.remove('sel'));
       $('#selBtn').textContent = selecting ? 'Annuleren' : 'Selecteren';
       $('#swapBtn').hidden = !selecting; $('#view').classList.toggle('selecting', selecting); upd();
     };
@@ -535,7 +571,7 @@ const TABS = {
       const { error } = await sb.rpc('hub_swap', { tabel, a: +sel[0], b: +sel[1] });
       toast(error ? 'Fout: ' + error.message : 'Omgewisseld'); if (!error) show();
     };
-    $('#view').querySelectorAll('tr[data-id]').forEach(tr => tr.addEventListener('click', e => {
+    $('#view').querySelectorAll('tr[data-id],.scard[data-id]').forEach(tr => tr.addEventListener('click', e => {
       if (e.target.closest('a,[contenteditable],button,label,input')) return;
       if (selecting) {
         const id = tr.dataset.id, i = sel.indexOf(id);
@@ -554,6 +590,22 @@ const TABS = {
     $('#fmenu').querySelectorAll('[data-fo]').forEach(b => b.onclick = () => { try { localStorage.setItem(FK, b.dataset.fo); } catch (e) {} show(); });
     $('#shiftMin').onclick = () => shift(-1);
     $('#shiftPlus').onclick = () => shift(1);
+    $('#view').querySelectorAll('.scard .sflip').forEach(b => b.onclick = e => { e.stopPropagation(); b.closest('.scard').classList.toggle('back'); });
+    // Voorbeeldbeeld (eerste frame), nooit automatisch afspelen; pas bij ▶ met geluid en bediening.
+    $('#view').querySelectorAll('.svid[data-vid]').forEach(async box => {
+      try { const url = await signed(box.dataset.vid);
+        const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', '');
+        v.src = url + '#t=0.5'; box.prepend(v); } catch (er) {} });
+    $('#view').querySelectorAll('.svid[data-vid] .splay').forEach(b => b.onclick = async e => {
+      e.stopPropagation(); const box = b.closest('.svid');
+      let v = box.querySelector('video');
+      if (!v) { let url; try { url = await signed(box.dataset.vid); } catch (er) { return toast('Fout: ' + er.message); }
+        v = document.createElement('video'); v.src = url; v.playsInline = true; v.setAttribute('playsinline', ''); box.prepend(v); }
+      $('#view').querySelectorAll('.svid video').forEach(o => { if (o !== v) o.pause(); });
+      if (!player.paused) player.pause();
+      v.muted = false; v.controls = true; b.remove(); box.querySelector('.sdate')?.remove();
+      v.play().catch(() => {});
+    });
     editable($('#view')); songHandlers($('#view')); nicheHandlers($('#view')); heartHandlers($('#view'));
     const shuffleAll = e => { e.stopPropagation();
       const items = [...$('#view').querySelectorAll('.songctl .playbtn')].map(b => ({ audio: b.dataset.audio, title: b.dataset.title }));
