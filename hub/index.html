@@ -13,9 +13,10 @@
   body { margin:0; background:var(--bg); color:var(--txt); font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
   header { display:flex; align-items:center; gap:14px; padding:16px 22px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:2; }
   .logo { font-weight:800; letter-spacing:.2em; background:linear-gradient(90deg,var(--sun),var(--orange)); -webkit-background-clip:text; color:transparent; font-size:18px; }
-  nav { display:flex; gap:6px; flex-wrap:wrap; margin-left:12px; }
-  nav button { background:none; border:1px solid var(--line); color:var(--dim); padding:6px 12px; border-radius:999px; cursor:pointer; font-size:14px; }
-  nav button.on { color:#111; background:var(--sun); border-color:var(--sun); font-weight:600; }
+  nav { display:flex; gap:2px; flex-wrap:wrap; margin-left:12px; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:14px; }
+  nav button { background:none; border:0; color:var(--dim); padding:7px 14px; border-radius:10px; cursor:pointer; font-size:14px; font-weight:600; transition:background .15s,color .15s; }
+  nav button:hover { color:var(--txt); background:#1f1c19; }
+  nav button.on { color:#111; background:linear-gradient(180deg,var(--sun),#f2b31f); box-shadow:0 1px 3px rgba(0,0,0,.4); }
   .spacer { flex:1; }
   .who { color:var(--dim); font-size:13px; }
   .duo { display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start; }
