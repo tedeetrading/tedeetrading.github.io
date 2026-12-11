@@ -562,7 +562,7 @@ const TABS = {
     const note = '<p class="muted">Titel met ↗ = staat op YouTube: klik om hem in Studio te openen. Status wijzigen: klik op het label, typ, Enter. YouTube-ID plakken: via ⋯ achter de regel.</p>';
     $('#view').innerHTML = MODE === 'shorts'
       ? bar('Shorts') + kpiHtml + `<div class="sgrid">${sCards}</div>` + '<p class="muted">Klik op ▶ om een short te bekijken. ↻ Details draait de kaart om. Status, YouTube-ID en notitie: klik, typ, Enter.</p>'
-      : bar("Planning: dag 1–60") + kpiHtml + `<table><tr><th>Dag</th><th style="text-align:center">Kanaal</th><th>Video</th><th>Stijl</th><th>Lengte</th><th style="position:relative">Status<button class="shufbtn" id="shufBtn" title="Shuffle: alles in willekeurige volgorde afspelen"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.9 3.9-1.25-1.67L13.4 6H17V3zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-3.6L5.6 8H3V6zm0 10h2.6l2.15-2.87L9 14.8 7.4 18H3v-2z"/></svg></button></th></tr>${vRows}</table>` + note;
+      : bar("Video's: dag 1–60") + kpiHtml + `<table><tr><th>Dag</th><th style="text-align:center">Kanaal</th><th>Video</th><th>Stijl</th><th>Lengte</th><th style="position:relative">Status<button class="shufbtn" id="shufBtn" title="Shuffle: alles in willekeurige volgorde afspelen"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.9 3.9-1.25-1.67L13.4 6H17V3zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-3.6L5.6 8H3V6zm0 10h2.6l2.15-2.87L9 14.8 7.4 18H3v-2z"/></svg></button></th></tr>${vRows}</table>` + note;
     let selecting = false, sel = [];
     const tabel = MODE === 'shorts' ? 'hub_shorts' : 'hub_videos';
     const upd = () => { $('#swapBtn').textContent = `Omwisselen (${sel.length}/2)`; $('#swapBtn').disabled = sel.length !== 2; };
@@ -668,20 +668,24 @@ const TABS = {
     const stat = f => { const l = log[f] || []; const x = l[l.length - 1]; if (!x) return 'open';
       return /^🎬 Akkoord/.test(x.taak) ? 'akkoord' : /^🎬 Afgekeurd/.test(x.taak) ? 'afgekeurd' : 'feedback'; };
     const lab = { open:'Te controleren', akkoord:'Akkoord', feedback:'Feedback gegeven', afgekeurd:'Afgekeurd' };
-    let filter = window._rvf || 'open';
-    const items = () => man.filter(i => filter === 'alle' || stat(i.file) === filter);
+    let filter = window._rvf || 'open', soort = window._rvs || 'alle';
+    const isShort = i => (i.soort || '').toLowerCase() === 'short' || (!i.soort && /short/i.test((i.file || '') + ' ' + (i.info || '')));
+    const sOk = i => soort === 'alle' || (soort === 'short') === isShort(i);
+    const items = () => man.filter(i => sOk(i) && (filter === 'alle' || stat(i.file) === filter));
     let idx = Math.min(window._rvi || 0, Math.max(0, items().length - 1));
-    const counts = k => k === 'alle' ? man.length : man.filter(i => stat(i.file) === k).length;
+    const counts = k => man.filter(i => sOk(i) && (k === 'alle' || stat(i.file) === k)).length;
+    const nS = k => man.filter(i => k === 'alle' || (k === 'short') === isShort(i)).length;
     const draw = () => {
       const L = items(), it = L[idx];
+      const tabsS = [['alle','Alles'],['video',"Video's"],['short','Shorts']].map(([k,l]) => `<button class="${k===soort?'on':''}" data-s="${k}">${l}<span class="n">${nS(k)}</span></button>`).join('');
       const tabsF = ['open','feedback','akkoord','afgekeurd','alle'].map(k => `<button class="${k===filter?'on':''}" data-f="${k}">${k==='alle'?'Alle':lab[k]}<span class="n">${counts(k)}</span></button>`).join('');
-      if (!it) { $('#view').innerHTML = `<h2>Controle</h2><div class="seg">${tabsF}</div><p class="muted">Niets in deze lijst. ${filter==='open'?'Alles is gecontroleerd 🎉':''}</p>`; bind(); return; }
+      if (!it) { $('#view').innerHTML = `<h2>Controle</h2><div class="seg">${tabsS}</div> <div class="seg">${tabsF}</div><p class="muted">Niets in deze lijst. ${filter==='open'?'Alles is gecontroleerd 🎉':''}</p>`; bind(); return; }
       const hist = (log[it.file] || []).map(t => `<div>${esc(t.taak.replace(/^🎬 /,''))}${t.klaar && /Feedback/.test(t.taak) ? ' · ✅ verwerkt' : ''}</div>`).join('');
-      $('#view').innerHTML = `<h2>Controle</h2><div class="seg">${tabsF}</div>
+      $('#view').innerHTML = `<h2>Controle</h2><div class="seg">${tabsS}</div> <div class="seg">${tabsF}</div>
       <div class="rv"><div>
         <video id="rvv" src="review/${encodeURI(it.file)}" controls autoplay loop playsinline></video>
       </div><div>
-        <div class="muted">${idx+1} / ${L.length} · <span class="dot ${stat(it.file)}" style="display:inline-block"></span> ${lab[stat(it.file)]}</div>
+        <div class="muted">${isShort(it) ? 'Short' : 'Video'} · ${idx+1} / ${L.length} · <span class="dot ${stat(it.file)}" style="display:inline-block"></span> ${lab[stat(it.file)]}</div>
         <h2 style="margin:6px 0 2px">${esc(it.titel || it.file)}</h2>
         <div class="muted">${esc(it.file)}${it.info ? ' · ' + esc(it.info) : ''}</div>
         <div class="rvbar">
@@ -693,7 +697,7 @@ const TABS = {
         <p><button class="btn" id="rvsend">Feedback versturen</button></p>
         <div class="rvhist">${hist}</div>
         <h2 style="margin-top:18px;font-size:15px">Lijst</h2>
-        <div class="rvlist">${L.map((x,i) => `<div class="rvit ${i===idx?'on':''}" data-i="${i}"><span class="dot ${stat(x.file)}"></span>${esc(x.titel || x.file)}</div>`).join('')}</div>
+        <div class="rvlist">${L.map((x,i) => `<div class="rvit ${i===idx?'on':''}" data-i="${i}"><span class="dot ${stat(x.file)}"></span>${esc(x.titel || x.file)} <span class="muted" style="font-size:12px">· ${isShort(x) ? 'Short' : 'Video'}</span></div>`).join('')}</div>
       </div></div>`;
       bind();
     };
@@ -709,6 +713,7 @@ const TABS = {
     };
     const bind = () => {
       document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filter = window._rvf = b.dataset.f; idx = window._rvi = 0; draw(); });
+      document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { soort = window._rvs = b.dataset.s; idx = window._rvi = 0; draw(); });
       document.querySelectorAll('.rvit').forEach(b => b.onclick = () => { idx = window._rvi = +b.dataset.i; draw(); });
       if (!$('#rvok')) return;
       $('#rvok').onclick = () => add('ok');
@@ -818,9 +823,10 @@ const TABS = {
 };
 
 function tabs(active) {
-  const order = [...Object.keys(TABS).filter(k => k !== 'Doelen' && k !== 'To-do'), 'Doelen', 'To-do'];
-  $('#tabs').innerHTML = order.map(k => `<button class="${k===active?'on':''}">${k}</button>`).join('');
-  $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => { location.hash = b.textContent; show(); });
+  const MAIN = ['Planning', 'Shorts', 'Controle'], LABEL = { Planning: "Video's" };
+  const order = [...MAIN, ...Object.keys(TABS).filter(k => !MAIN.includes(k) && k !== 'Doelen' && k !== 'To-do'), 'Doelen', 'To-do'];
+  $('#tabs').innerHTML = order.map(k => `<button class="${k===active?'on':''}" data-k="${k}">${LABEL[k] || k}</button>`).join('');
+  $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => { location.hash = b.dataset.k; show(); });
 }
 async function show() {
   let t = decodeURIComponent(location.hash.slice(1)) || 'Planning'; if (t === 'Niches') t = 'Stijlen';
