@@ -238,6 +238,8 @@
   .bigphone { height:96vh; aspect-ratio:9/16; max-width:96vw; background:#000; border-radius:22px; overflow:hidden; box-shadow:0 0 0 3px #333, 0 20px 60px #000; }
   .bigphone video { width:100%; height:100%; object-fit:contain; display:block; background:#000; }
   .bigclose { position:fixed; top:16px; right:20px; width:44px; height:44px; border-radius:50%; border:0; background:#222; color:#fff; font-size:20px; cursor:pointer; }
+  .kch { cursor:pointer; } .kch.off { opacity:.22; filter:grayscale(1); }
+  .idtag.desc { white-space:pre-wrap; font-size:13px; line-height:1.4; background:#ffffff0d; border-radius:8px; padding:8px; display:block; }
   .svid .sph { color:var(--dim); font-size:13px; text-align:center; padding:12px; }
   .svid .splay { position:absolute; width:64px; height:64px; border-radius:50%; border:0; background:rgba(255,196,46,.92); color:#111; font-size:26px; cursor:pointer; }
   .svid .sdate { position:absolute; top:10px; left:10px; background:rgba(0,0,0,.6); padding:2px 8px; border-radius:999px; font-size:12px; }
@@ -487,8 +489,8 @@ async function save(table, match, field, value) {
 function editable(el) {
   el.querySelectorAll('[data-t]').forEach(c => {
     c.contentEditable = true;
-    c.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); c.blur(); } });
-    c.addEventListener('blur', () => save(c.dataset.t, JSON.parse(c.dataset.m), c.dataset.f, c.textContent.trim() || null));
+    c.addEventListener('keydown', e => { if (e.key === 'Enter' && !(c.dataset.multi && e.shiftKey)) { e.preventDefault(); c.blur(); } });
+    c.addEventListener('blur', () => save(c.dataset.t, JSON.parse(c.dataset.m), c.dataset.f, (c.dataset.multi ? c.innerText : c.textContent).trim() || null));
   });
 }
 
@@ -558,11 +560,15 @@ const TABS = {
         <div class="sface bk"><div style="font-weight:700;color:var(--sun)">${esc(x.titel||'')}</div>
           <div class="row"><span class="muted">Datum</span><span>${nlDatum(d)}${d===today?' (vandaag)':''}</span></div>
           <div class="row"><span class="muted">Tijd</span><span>${esc(x.tijd||'')}</span></div>
-          <div class="row"><span class="muted">Kanalen</span><span class="icons">${kanalen('short').map(k => `<span title="${k}" class="ic">${ICON[k]}</span>`).join(' ')}</span></div>
+          <div class="row"><span class="muted">Kanalen</span><span class="icons kchan" data-id="${x.id}">${['YouTube','TikTok','Instagram','Facebook'].map(k => { const on = (x.kanalen ?? 'youtube,tiktok,instagram,facebook').split(',').includes(k.toLowerCase());
+            return `<span title="${k} (klik om aan/uit te zetten)" class="ic kch ${on?'':'off'}" data-k="${k.toLowerCase()}">${ICON[k]}</span>`; }).join(' ')}</span></div>
           <div class="row"><span class="muted">Status</span>${statusTag('hub_shorts', x)}</div>
-          <div class="row"><span class="muted">YouTube-ID</span><span data-t="hub_shorts" data-m="${m}" data-f="youtube_id" data-ph="(plakken)" class="idtag">${esc(x.youtube_id||'')}</span></div>
+          ${(x.kanalen ?? 'youtube').includes('youtube') ? `<div class="row"><span class="muted">YouTube-ID</span><span data-t="hub_shorts" data-m="${m}" data-f="youtube_id" data-ph="(plakken)" class="idtag">${esc(x.youtube_id||'')}</span></div>` : ''}
+          <div class="row"><span class="muted">Omslag</span><span data-t="hub_shorts" data-m="${m}" data-f="omslag" data-ph="(welk beeld)" class="idtag">${esc(x.omslag||'')}</span></div>
+          <div class="muted" style="margin-top:4px">Beschrijving <button class="sflip copyb" data-copy="${esc(x.beschrijving||'')}" title="Kopiëren">⧉ kopieer</button></div>
+          <div data-t="hub_shorts" data-m="${m}" data-f="beschrijving" data-multi="1" data-ph="(caption + link + hashtags)" class="idtag desc">${esc(x.beschrijving||'')}</div>
           <div class="row"><span class="muted">Notitie</span><span data-t="hub_shorts" data-m="${m}" data-f="notitie" data-ph="(toevoegen)" class="idtag">${esc(x.notitie||'')}</span></div>
-          ${x.youtube_id ? `<div class="morebtns"><a class="btn" href="https://studio.youtube.com/video/${x.youtube_id}/edit" target="_blank" rel="noopener">Open in Studio</a> <a class="btn ghost" href="https://youtube.com/shorts/${x.youtube_id}" target="_blank" rel="noopener">Bekijk op YouTube</a></div>` : '<div class="muted">Nog niet op YouTube.</div>'}
+          ${!(x.kanalen ?? 'youtube').includes('youtube') ? '' : x.youtube_id ? `<div class="morebtns"><a class="btn" href="https://studio.youtube.com/video/${x.youtube_id}/edit" target="_blank" rel="noopener">Open in Studio</a> <a class="btn ghost" href="https://youtube.com/shorts/${x.youtube_id}" target="_blank" rel="noopener">Bekijk op YouTube</a></div>` : '<div class="muted">Nog niet op YouTube.</div>'}
           <div style="flex:1"></div><div class="sbar" style="padding:0">${has ? '<span class="muted">Video in de Hub ✓</span>' : '<span class="muted">Nog geen video</span>'}<button class="sflip">↻ Terug</button></div></div>
       </div></div>`; }).join('');
     const bar = title => `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
@@ -621,7 +627,12 @@ const TABS = {
     $('#fmenu').querySelectorAll('[data-fo]').forEach(b => b.onclick = () => { try { localStorage.setItem(FK, b.dataset.fo); } catch (e) {} show(); });
     $('#shiftMin').onclick = () => shift(-1);
     $('#shiftPlus').onclick = () => shift(1);
-    $('#view').querySelectorAll('.scard .sflip').forEach(b => b.onclick = e => { e.stopPropagation(); b.closest('.scard').classList.toggle('back'); });
+    $('#view').querySelectorAll('.scard .sflip:not(.copyb)').forEach(b => b.onclick = e => { e.stopPropagation(); b.closest('.scard').classList.toggle('back'); });
+    $('#view').querySelectorAll('.copyb').forEach(b => b.onclick = e => { e.stopPropagation(); const t = b.closest('.sface').querySelector('.desc').innerText.trim();
+      navigator.clipboard.writeText(t).then(() => toast('Beschrijving gekopieerd'), () => toast('Kopiëren lukte niet')); });
+    $('#view').querySelectorAll('.kchan .kch').forEach(ic => ic.onclick = async e => { e.stopPropagation(); ic.classList.toggle('off');
+      const box = ic.closest('.kchan'); const val = [...box.querySelectorAll('.kch:not(.off)')].map(x => x.dataset.k).join(',');
+      const { error } = await sb.from('hub_shorts').update({ kanalen: val }).eq('id', +box.dataset.id); toast(error ? 'Fout: ' + error.message : 'Kanalen opgeslagen'); });
     // Voorbeeldbeeld (eerste frame), nooit automatisch afspelen; pas bij ▶ met geluid en bediening.
     $('#view').querySelectorAll('.svid[data-vid]').forEach(async box => {
       try { const url = await signed(box.dataset.vid);
