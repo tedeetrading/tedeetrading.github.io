@@ -375,12 +375,13 @@ const today = new Date().toISOString().slice(0,10);
 const nlDatum = d => { if (!d) return 'Geen datum'; const x = new Date(d+'T12:00:00'); return `${DAGEN[x.getDay()]} ${x.getDate()} ${MND[x.getMonth()]}`; };
 const week = d => { if (!d) return '9999-12-31'; const x = new Date(d+'T12:00:00'); x.setDate(x.getDate() - ((x.getDay()+6)%7)); return x.toISOString().slice(0,10); };
 const DROPDAGEN = [0, 3, 5]; // drop op zondag, woensdag en vrijdag (Berend 12-12), 18:00
-const dropDag = n => { if (!n) return ''; const x = new Date(); x.setHours(12,0,0,0); let k = 0;
+const PLAN_START = '2026-12-12'; // vaste planning (Berend 13-12): dag 1 = eerste dropdag ná deze datum (zo 13 dec); schuift niet meer mee met vandaag
+const dropDag = n => { if (!n) return ''; const x = new Date(PLAN_START + 'T12:00:00'); let k = 0;
   while (true) { x.setDate(x.getDate() + 1); if (DROPDAGEN.includes(x.getDay()) && ++k === n) return nlDatum(x.toISOString().slice(0,10)); } };
 const dropWd = n => n ? dropDag(n).split(' ')[0].toUpperCase() : '–'; // ZO / WO / VR
 const stLbl = v => { const t = String(v.status || 'nog maken').replace(/[^\p{L}\p{N} ]/gu, '').trim(); const T = t.charAt(0).toUpperCase() + t.slice(1);
   return /live/i.test(v.status || "") ? `<b class="stl" style="color:var(--sun)">Live</b>` : /ingepland/i.test(t) ? `<b class="stl" style="color:var(--sun)">Ingepland</b>` : `<b class="stl ${/klaar/i.test(t) ? '' : 'muted'}">${esc(T)}</b>`; };
-const dropDm = n => n ? dropDag(n).split(' ').slice(1).join(' ') : ''; // dag 1 = eerstvolgende dropdag na vandaag
+const dropDm = n => n ? dropDag(n).split(' ').slice(1).join(' ') : ''; // dag 1 = eerste dropdag na PLAN_START
 const yt = id => id ? `https://studio.youtube.com/video/${id}/edit` : null;
 const badge = st => { const ok = /klaar|ingepland|live|✅/i.test(st||''); return `<span class="pill" style="${ok?'color:#111;background:var(--sun);border-color:var(--sun)':''}">${esc(st||'nog maken')}</span>`; };
 const titleCell = (table, row, field='titel') => {
