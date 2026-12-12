@@ -230,6 +230,8 @@
   .scard.sel .sface { outline:2px solid var(--sun); outline-offset:-2px; }
   .svid { position:relative; aspect-ratio:9/16; background:#000; display:flex; align-items:center; justify-content:center; }
   .svid video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  /* volledig scherm: altijd de hele telefoonvideo (9:16) tonen, met zwarte randen, nooit bijsnijden */
+  video:fullscreen, video:-webkit-full-screen { object-fit:contain !important; background:#000; }
   .svid .sph { color:var(--dim); font-size:13px; text-align:center; padding:12px; }
   .svid .splay { position:absolute; width:64px; height:64px; border-radius:50%; border:0; background:rgba(255,196,46,.92); color:#111; font-size:26px; cursor:pointer; }
   .svid .sdate { position:absolute; top:10px; left:10px; background:rgba(0,0,0,.6); padding:2px 8px; border-radius:999px; font-size:12px; }
