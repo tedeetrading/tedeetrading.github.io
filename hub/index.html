@@ -33,6 +33,7 @@
   .dgrip:hover { color:var(--sun); }
   tr.dragging td { background:#2a2520 !important; opacity:.7; }
   tr.over td { box-shadow:inset 0 3px 0 var(--sun); }
+  tr.over.over-b td { box-shadow:inset 0 -3px 0 var(--sun); }
   body.dragmode, body.dragmode * { cursor:grabbing !important; user-select:none !important; }
   tr.unplan td { padding:14px 12px; color:var(--sun); font-weight:700; border-top:1px dashed var(--line); background:var(--bg); }
   tr.today td { background:#2a1f0d; }
@@ -718,17 +719,19 @@ const TABS = {
         const findT = y => targets().find(r => r !== row && (() => { const bx = r.getBoundingClientRect(); return y > bx.top && y < bx.bottom; })());
         const autoscroll = () => { clearInterval(scrollT); scrollT = setInterval(() => { if (!drag) return clearInterval(scrollT);
           const moved = Math.abs(lastY - y0) > 12; const v = !moved ? 0 : lastY < 50 ? -12 : lastY > innerHeight - 50 ? 12 : 0; if (v) { scrollBy(0, v); mark(lastY); } }, 30); };
-        const mark = y => { targets().forEach(r => r.classList.remove('over')); const t = findT(y); if (t) t.classList.add('over'); };
+        const mark = y => { targets().forEach(r => r.classList.remove('over', 'over-b')); const t = findT(y); if (!t) return;
+          const bx = t.getBoundingClientRect(); t.classList.add('over'); if (!t.classList.contains('unplan') && y - bx.top > bx.height / 2) t.classList.add('over-b'); };
         const start = e => { if (saving) return; y0 = lastY = e.clientY; const go = () => { drag = true; row.classList.add('dragging'); document.body.classList.add('dragmode'); autoscroll(); if (navigator.vibrate) navigator.vibrate(15); };
           if (e.pointerType === 'mouse') go(); else timer = setTimeout(go, 250); try { grip.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); };
         const move = e => { lastY = e.clientY; if (!drag) { if (Math.abs(e.clientY - y0) > 8) clearTimeout(timer); return; } e.preventDefault(); mark(e.clientY); };
         const cleanup = () => { clearTimeout(timer); clearInterval(scrollT); row.classList.remove('dragging'); document.body.classList.remove('dragmode'); };
         const end = async e => { const wasDrag = drag; drag = false; const t = wasDrag ? (targets().find(r => r.classList.contains('over')) || null) : null;
-          targets().forEach(r => r.classList.remove('over')); cleanup(); if (!t) return;
+          const after = !!t && t.classList.contains('over-b');
+          targets().forEach(r => r.classList.remove('over', 'over-b')); cleanup(); if (!t) return;
           const id = +row.dataset.id;
           const plan = allV.filter(isPlanV).map(v => v.id).filter(x => x !== id);
           const inPlan = !(t.classList.contains('unplan') || t.dataset.drag === 'unplan');
-          if (inPlan) { const ti = plan.indexOf(+t.dataset.id); const bx = t.getBoundingClientRect(); const after = (lastY - bx.top) > bx.height / 2; plan.splice(ti < 0 ? plan.length : ti + (after ? 1 : 0), 0, id); }
+          if (inPlan) { const ti = plan.indexOf(+t.dataset.id); plan.splice(ti < 0 ? plan.length : ti + (after ? 1 : 0), 0, id); }
           applyMove(id, plan, inPlan); };
         grip.addEventListener('pointerdown', start); grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
         grip.addEventListener('lostpointercapture', e => { if (drag) end(e); });
