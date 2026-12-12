@@ -43,6 +43,7 @@
   .dplan { font-size:16px; font-weight:700; color:var(--sun); margin-bottom:6px; }
   .ddesc { white-space:pre-wrap; font:inherit; font-size:14px; line-height:1.5; margin:0; color:var(--txt); }
   .detailbox .bigclose { position:absolute; top:10px; right:10px; z-index:2; }
+  td.c-drop { white-space:nowrap; color:var(--txt); }
   .dagbtn { background:none; border:0; color:inherit; font:inherit; padding:2px 4px; border-radius:6px; cursor:pointer; } .dagbtn:hover { background:#2a2520; color:var(--sun); }
   .daginp { width:64px; background:var(--card); color:var(--txt); border:1px solid var(--sun); border-radius:6px; padding:3px 6px; font:inherit; }
   .dgrip { cursor:grab; color:var(--dim); margin-right:8px; font-size:16px; user-select:none; touch-action:none; padding:4px 2px; }
@@ -156,6 +157,7 @@
     .c-video .songctl { grid-area:ctl; margin:0; justify-self:end; gap:8px; }
     .songctl .playbtn, .songctl .qbtn { width:34px; height:34px; font-size:13px; }
     .songctl .qbtn { border:1px solid var(--line); font-size:16px; }
+    td.c-drop { grid-area:date; justify-self:center; color:var(--sun); font-size:13px; }
     .c-kanaal { grid-area:kanaal; text-align:left !important; }
     .c-video .heart { grid-area:heart; justify-self:end; margin:0; font-size:22px; }
     .c-niche { grid-area:niche; }
@@ -320,6 +322,7 @@ const DAGEN = ['zo','ma','di','wo','do','vr','za'], MND = ['jan','feb','mrt','ap
 const today = new Date().toISOString().slice(0,10);
 const nlDatum = d => { const x = new Date(d+'T12:00:00'); return `${DAGEN[x.getDay()]} ${x.getDate()} ${MND[x.getMonth()]}`; };
 const week = d => { const x = new Date(d+'T12:00:00'); x.setDate(x.getDate() - ((x.getDay()+6)%7)); return x.toISOString().slice(0,10); };
+const dropDag = n => { if (!n) return ''; const x = new Date(); x.setHours(12,0,0,0); x.setDate(x.getDate() + n); return nlDatum(x.toISOString().slice(0,10)); }; // dag 1 = morgen
 const yt = id => id ? `https://studio.youtube.com/video/${id}/edit` : null;
 const badge = st => { const ok = /klaar|ingepland|live|✅/i.test(st||''); return `<span class="pill" style="${ok?'color:#111;background:var(--sun);border-color:var(--sun)':''}">${esc(st||'nog maken')}</span>`; };
 const titleCell = (table, row, field='titel') => {
@@ -600,9 +603,9 @@ const TABS = {
         if (w === 9999 && prev !== 9999 && F !== 'nieuw') r += `<tr class="unplan" data-drop="unplan"><td colspan="${cols + 1}">Niet ingepland <span class="muted">· sleep een regel hierheen om hem uit de planning te halen</span></td></tr>`;
         else if (F !== 'nieuw' && prev && w !== prev) r += `<tr class="sep"><td colspan="${cols}"></td></tr>`; prev = w; r += render(x); }
       return r; };
-    const vRows = sep((vids||[]).map(v => ({ d: v.datum, v, wk: isLiveV(v) ? -1 : isPlanV(v) ? Math.floor((dagNr[v.id] - 1) / 7) : 9999 })), 7, ({ d, v }) => {
+    const vRows = sep((vids||[]).map(v => ({ d: v.datum, v, wk: isLiveV(v) ? -1 : isPlanV(v) ? Math.floor((dagNr[v.id] - 1) / 7) : 9999 })), 8, ({ d, v }) => {
       const m = esc(JSON.stringify({id:v.id})), big = v.soort !== 'song';
-      return `<tr data-id="${v.id}" ${isLiveV(v) ? '' : `data-drag="${isPlanV(v) ? 'plan' : 'unplan'}"`} class="${d===today?'today':''}">${thumbCell(v)}<td class="c-date">${isLiveV(v) ? '' : '<b class="dgrip" title="Vasthouden en slepen om de volgorde te wijzigen">≡</b>'}${isLiveV(v) ? `<b style="color:var(--sun)">Live</b> <span class="muted">${nlDatum(v.live_datum || v.datum)}</span>` : isPlanV(v) ? `<button class="dagbtn" data-dag="${v.id}" title="Klik: andere dag kiezen">Dag ${dagNr[v.id]}</button>` : `<button class="dagbtn muted" data-dag="${v.id}" title="Klik: inplannen op een dag">Dag –</button>`}${infoI(upl[v.audio] || v.created_at)}</td>${isLiveV(v) ? kanaalCellL(v.live_op || 'YouTube') : kanaalCell(v.soort)}
+      return `<tr data-id="${v.id}" ${isLiveV(v) ? '' : `data-drag="${isPlanV(v) ? 'plan' : 'unplan'}"`} class="${d===today?'today':''}">${thumbCell(v)}<td class="c-date">${isLiveV(v) ? '' : '<b class="dgrip" title="Vasthouden en slepen om de volgorde te wijzigen">≡</b>'}${isLiveV(v) ? `<b style="color:var(--sun)">Live</b>` : isPlanV(v) ? `<button class="dagbtn" data-dag="${v.id}" title="Klik: andere dag kiezen">Dag ${dagNr[v.id]}</button>` : `<button class="dagbtn muted" data-dag="${v.id}" title="Klik: inplannen op een dag">Dag –</button>`}${infoI(upl[v.audio] || v.created_at)}</td><td class="c-drop" data-drop-id="${v.id}">${isLiveV(v) ? nlDatum(v.live_datum || v.datum) : isPlanV(v) ? dropDag(dagNr[v.id]) : '<span class="muted">–</span>'}</td>${isLiveV(v) ? kanaalCellL(v.live_op || 'YouTube') : kanaalCell(v.soort)}
         <td class="c-video ${big?'b':''}"><div class="vrow">${titleCell('hub_videos', v)}${heartCtl(v)}${songCtl(v) || '<span class="songctl ph"></span>'}</div></td><td class="c-niche">${nicheCtl(v)}</td><td class="c-len">${esc(v.lengte)}</td>
         <td class="c-status">${statusTag('hub_videos', v)}</td>${moreCell('hub_videos', v, {kanaal: kanalen(v.soort).join(', '), lenLabel:'Lengte', len: v.lengte})}</tr>`; });
     const sRows = sep((sh||[]).map(x => ({ d: x.datum, x })), 5, ({ d, x }) =>
@@ -650,7 +653,7 @@ const TABS = {
     const note = '<p class="muted">Titel met ↗ = staat op YouTube: klik om hem in Studio te openen. Status wijzigen: klik op het label, typ, Enter. YouTube-ID plakken: via ⋯ achter de regel.</p>';
     $('#view').innerHTML = MODE === 'shorts'
       ? bar('Shorts') + kpiHtml + `<div class="sgrid">${sCards}</div>` + '<p class="muted">Klik op ▶ om een short te bekijken. ↻ Details draait de kaart om. Status, YouTube-ID en notitie: klik, typ, Enter.</p>'
-      : bar("Video's: dag 1–60") + kpiHtml + `<table><tr><th class="c-thumb"></th><th>Dag</th><th style="text-align:center">Kanaal</th><th>Video</th><th>Stijl</th><th>Lengte</th><th style="position:relative">Status<button class="shufbtn" id="shufBtn" title="Shuffle: alles in willekeurige volgorde afspelen"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.9 3.9-1.25-1.67L13.4 6H17V3zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-3.6L5.6 8H3V6zm0 10h2.6l2.15-2.87L9 14.8 7.4 18H3v-2z"/></svg></button></th></tr>${vRows}</table>` + note;
+      : bar("Video's: dag 1–60") + kpiHtml + `<table><tr><th class="c-thumb"></th><th>Dag</th><th>Drop</th><th style="text-align:center">Kanaal</th><th>Video</th><th>Stijl</th><th>Lengte</th><th style="position:relative">Status<button class="shufbtn" id="shufBtn" title="Shuffle: alles in willekeurige volgorde afspelen"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.9 3.9-1.25-1.67L13.4 6H17V3zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-3.6L5.6 8H3V6zm0 10h2.6l2.15-2.87L9 14.8 7.4 18H3v-2z"/></svg></button></th></tr>${vRows}</table>` + note;
     let selecting = false, sel = [];
     const tabel = MODE === 'shorts' ? 'hub_shorts' : 'hub_videos';
     const upd = () => { $('#swapBtn').textContent = `Omwisselen (${sel.length}/2)`; $('#swapBtn').disabled = sel.length !== 2; };
@@ -724,7 +727,7 @@ const TABS = {
           if (nx) nx.before(tr); else if (pv) pv.after(tr); else { const u = view.querySelector('tr.unplan'); if (u) u.before(tr); } }
         tr.dataset.drag = inPlan ? 'plan' : 'unplan'; }
       Object.keys(dagNr).forEach(k => delete dagNr[k]); plan.forEach((x, i) => dagNr[x] = i + 1);
-      view.querySelectorAll('.dagbtn').forEach(bt => { const n = dagNr[+bt.dataset.dag]; bt.textContent = n ? 'Dag ' + n : 'Dag –'; bt.classList.toggle('muted', !n); });
+      view.querySelectorAll('.dagbtn').forEach(bt => { const n = dagNr[+bt.dataset.dag]; bt.textContent = n ? 'Dag ' + n : 'Dag –'; bt.classList.toggle('muted', !n); const dc = view.querySelector(`.c-drop[data-drop-id="${bt.dataset.dag}"]`); if (dc) dc.innerHTML = n ? dropDag(n) : '<span class="muted">–</span>'; });
       view.querySelectorAll('tr.sep').forEach(x => x.remove());
       const ch = allV.filter(v => !isLiveV(v) && (before[v.id][0] !== v.volgorde || before[v.id][1] !== v.ingepland));
       saving = true;
