@@ -113,7 +113,10 @@
   .fopt { text-align:left; background:none; border:0; color:var(--txt); padding:8px 10px; border-radius:6px; cursor:pointer; font-size:14px; }
   .fopt:hover { background:#221d17; } .fopt.on { color:#111; background:var(--sun); font-weight:600; }
   .fsep { font-size:12px; color:var(--dim); padding:6px 10px 2px; border-top:1px solid var(--line); margin-top:4px; }
-  .heart { background:none; border:0; cursor:pointer; font-size:18px; line-height:1; padding:0 2px; margin-left:8px; vertical-align:middle; color:var(--dim); opacity:.55; }
+  .heart { background:none; border:0; cursor:pointer; line-height:0; padding:4px; margin-left:8px; vertical-align:middle; color:var(--dim); opacity:.6; display:inline-flex; }
+  .heart svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; transition:transform .12s; }
+  .heart.on svg { fill:#ff4d6d; stroke:#ff4d6d; }
+  .heart:hover svg { transform:scale(1.12); }
   .heart.on { color:#ff4d6d; opacity:1; }
   .heart:hover { opacity:1; }
   .c-niche { white-space:nowrap; }
@@ -166,7 +169,7 @@
     td.c-drop { grid-area:date; justify-self:center; color:var(--sun); font-size:13px; }
     td.c-end { display:none; }
     .c-kanaal { grid-area:kanaal; text-align:left !important; }
-    .c-video .heart { grid-area:heart; justify-self:end; margin:0; font-size:22px; }
+    .c-video .heart { grid-area:heart; justify-self:end; margin:0; }
     .c-niche { grid-area:niche; }
     .c-niche:empty { display:none; }
     .c-len { grid-area:len; color:var(--dim); font-size:13px; text-align:left; }
@@ -335,7 +338,7 @@ const dropDag = n => { if (!n) return ''; const x = new Date(); x.setHours(12,0,
   while (true) { x.setDate(x.getDate() + 1); if (DROPDAGEN.includes(x.getDay()) && ++k === n) return nlDatum(x.toISOString().slice(0,10)); } };
 const dropWd = n => n ? dropDag(n).split(' ')[0].toUpperCase() : '–'; // ZO / WO / VR
 const stLbl = v => { const t = String(v.status || 'nog maken').replace(/[^\p{L}\p{N} ]/gu, '').trim(); const T = t.charAt(0).toUpperCase() + t.slice(1);
-  return /live/i.test(v.status || "") ? `<b class="stl" style="color:var(--sun)">Live</b>` : `<b class="stl ${/klaar/i.test(t) ? '' : 'muted'}">${esc(T)}</b>`; };
+  return /live/i.test(v.status || "") ? `<b class="stl" style="color:var(--sun)">Live</b>` : /ingepland/i.test(t) ? `<b class="stl" style="color:var(--sun)">Ingepland</b>` : `<b class="stl ${/klaar/i.test(t) ? '' : 'muted'}">${esc(T)}</b>`; };
 const dropDm = n => n ? dropDag(n).split(' ').slice(1).join(' ') : ''; // dag 1 = eerstvolgende dropdag na vandaag
 const yt = id => id ? `https://studio.youtube.com/video/${id}/edit` : null;
 const badge = st => { const ok = /klaar|ingepland|live|✅/i.test(st||''); return `<span class="pill" style="${ok?'color:#111;background:var(--sun);border-color:var(--sun)':''}">${esc(st||'nog maken')}</span>`; };
@@ -386,11 +389,11 @@ const NICHES = {
 const nicheCtl = v => v.soort !== 'short' ? `<button class="niche ${v.niche ? 'set' : ''}" data-nid="${v.id}" title="Stijl kiezen">${esc(v.niche || '+ stijl')}</button>` : '';
 const infoI = ts => { if (!ts) return ''; const t = new Date(ts).toLocaleDateString('nl-NL', { day:'numeric', month:'short', year:'numeric' });
   return `<button class="infoi" data-info="In de Hub gezet op ${t}" title="In de Hub gezet op ${t}">i</button>`; };
-const heartCtl = v => v.soort !== 'short' ? `<button class="heart ${v.liked ? 'on' : ''}" data-hid="${v.id}" title="${v.liked ? 'Banger (klik om weg te halen)' : 'Markeer als banger'}">${v.liked ? '♥' : '♡'}</button>` : '';
+const heartCtl = v => v.soort !== 'short' ? `<button class="heart ${v.liked ? 'on' : ''}" data-hid="${v.id}" title="${v.liked ? 'Banger (klik om weg te halen)' : 'Markeer als banger'}"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.9 4.5 6.6 4.5c2.2 0 3.7 1.2 5.4 3.2 1.7-2 3.2-3.2 5.4-3.2 3.7 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z"/></svg></button>` : '';
 function heartHandlers(root, after) {
   root.querySelectorAll('button.heart').forEach(b => b.onclick = async e => {
     e.stopPropagation(); const on = !b.classList.contains('on');
-    b.classList.toggle('on', on); b.textContent = on ? '♥' : '♡';
+    b.classList.toggle('on', on);
     await save('hub_videos', { id: +b.dataset.hid }, 'liked', on); if (after) after();
   });
 }
