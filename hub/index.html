@@ -373,7 +373,7 @@ const NICHES = {
   'EDM en electro': ['Electro house','Big room','Future house','Bass house','Slap house','Tropical house','Dutch house','Fidget house'],
   'Disco-wortels': ['French house','Disco house','Nu-disco','Funky house','Italo house'],
   'Afrika en Latijns': ['Kwaito','Afro house','Amapiano','Gqom','Tribal house','Latin house'],
-  'UK': ['UK garage','Speed garage','2-step','UK funky','Bassline','Hard house'],
+  'UK': ['UK house','UK garage','Speed garage','2-step','UK funky','Bassline','Hard house'],
 };
 const nicheCtl = v => v.soort !== 'short' ? `<button class="niche ${v.niche ? 'set' : ''}" data-nid="${v.id}" title="Stijl kiezen">${esc(v.niche || '+ stijl')}</button>` : '';
 const infoI = ts => { if (!ts) return ''; const t = new Date(ts).toLocaleDateString('nl-NL', { day:'numeric', month:'short', year:'numeric' });
