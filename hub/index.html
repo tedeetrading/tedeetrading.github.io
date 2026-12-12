@@ -27,6 +27,8 @@
   th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
   th { color:var(--dim); font-weight:500; font-size:13px; }
   tr.sep td { padding:0; height:6px; background:var(--bg); border:0; }
+  .dagbtn { background:none; border:0; color:inherit; font:inherit; padding:2px 4px; border-radius:6px; cursor:pointer; } .dagbtn:hover { background:#2a2520; color:var(--sun); }
+  .daginp { width:64px; background:var(--card); color:var(--txt); border:1px solid var(--sun); border-radius:6px; padding:3px 6px; font:inherit; }
   .dgrip { cursor:grab; color:var(--dim); margin-right:8px; font-size:16px; user-select:none; touch-action:none; padding:4px 2px; }
   .dgrip:hover { color:var(--sun); }
   tr.dragging td { background:#2a2520 !important; opacity:.7; }
@@ -558,7 +560,7 @@ const TABS = {
       return r; };
     const vRows = sep((vids||[]).map(v => ({ d: v.datum, v, wk: isLiveV(v) ? -1 : isPlanV(v) ? Math.floor((dagNr[v.id] - 1) / 7) : 9999 })), 6, ({ d, v }) => {
       const m = esc(JSON.stringify({id:v.id})), big = v.soort !== 'song';
-      return `<tr data-id="${v.id}" ${isLiveV(v) ? '' : `data-drag="${isPlanV(v) ? 'plan' : 'unplan'}"`} class="${d===today?'today':''}"><td class="c-date">${isLiveV(v) ? '' : '<b class="dgrip" title="Vasthouden en slepen om de volgorde te wijzigen">≡</b>'}${isLiveV(v) ? `<b style="color:var(--sun)">Live</b> <span class="muted">${nlDatum(v.live_datum || v.datum)}</span>` : isPlanV(v) ? `Dag ${dagNr[v.id]}` : '<span class="muted">Dag –</span>'}${infoI(upl[v.audio] || v.created_at)}</td>${isLiveV(v) ? kanaalCellL(v.live_op || 'YouTube') : kanaalCell(v.soort)}
+      return `<tr data-id="${v.id}" ${isLiveV(v) ? '' : `data-drag="${isPlanV(v) ? 'plan' : 'unplan'}"`} class="${d===today?'today':''}"><td class="c-date">${isLiveV(v) ? '' : '<b class="dgrip" title="Vasthouden en slepen om de volgorde te wijzigen">≡</b>'}${isLiveV(v) ? `<b style="color:var(--sun)">Live</b> <span class="muted">${nlDatum(v.live_datum || v.datum)}</span>` : isPlanV(v) ? `<button class="dagbtn" data-dag="${v.id}" title="Klik: andere dag kiezen">Dag ${dagNr[v.id]}</button>` : `<button class="dagbtn muted" data-dag="${v.id}" title="Klik: inplannen op een dag">Dag –</button>`}${infoI(upl[v.audio] || v.created_at)}</td>${isLiveV(v) ? kanaalCellL(v.live_op || 'YouTube') : kanaalCell(v.soort)}
         <td class="c-video ${big?'b':''}"><div class="vrow">${titleCell('hub_videos', v)}${heartCtl(v)}${songCtl(v) || '<span class="songctl ph"></span>'}</div></td><td class="c-niche">${nicheCtl(v)}</td><td class="c-len">${esc(v.lengte)}</td>
         <td class="c-status">${statusTag('hub_videos', v)}</td>${moreCell('hub_videos', v, {kanaal: kanalen(v.soort).join(', '), lenLabel:'Lengte', len: v.lengte})}</tr>`; });
     const sRows = sep((sh||[]).map(x => ({ d: x.datum, x })), 5, ({ d, x }) =>
@@ -664,6 +666,27 @@ const TABS = {
       v.play().catch(() => {});
     });
     editable($('#view')); songHandlers($('#view')); nicheHandlers($('#view')); heartHandlers($('#view'));
+    const moveTo = async (id, pos) => { // pos = dagnummer (1..), null = niet ingepland
+      const plan = allV.filter(isPlanV).map(v => v.id).filter(x => x !== id);
+      if (pos != null) plan.splice(Math.max(0, Math.min(plan.length, pos - 1)), 0, id);
+      const sy = scrollY;
+      const ups = plan.map((x, i) => sb.from('hub_videos').update({ volgorde: i + 1, ingepland: true }).eq('id', x));
+      if (pos == null) ups.push(sb.from('hub_videos').update({ ingepland: false }).eq('id', id));
+      const res = await Promise.all(ups); const err = res.find(r => r.error);
+      toast(err ? 'Fout: ' + err.error.message : (pos == null ? 'Uit de planning gehaald' : 'Verplaatst naar dag ' + pos));
+      await TABS.Planning(MODE); scrollTo(0, sy); };
+    $('#view').querySelectorAll('.dagbtn').forEach(b => b.onclick = e => { e.stopPropagation();
+      const td = b.parentElement, id = +b.dataset.dag, cur = dagNr[id] || '';
+      const inp = document.createElement('input'); inp.type = 'text'; inp.inputMode = 'numeric'; inp.className = 'daginp'; inp.value = cur; inp.placeholder = 'dag of -';
+      b.replaceWith(inp); inp.focus(); inp.select();
+      let done = false;
+      const fin = ok => { if (done) return; done = true; const v = inp.value.trim();
+        if (!ok || v === String(cur)) return TABS.Planning(MODE);
+        if (v === '' || v === '-' || v === '–') return moveTo(id, null);
+        const n = parseInt(v, 10); if (!n || n < 1) { toast('Typ een dagnummer, of - voor niet ingepland'); return TABS.Planning(MODE); }
+        moveTo(id, n); };
+      inp.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); fin(true); } if (ev.key === 'Escape') fin(false); };
+      inp.onblur = () => fin(true); });
     if (MODE !== 'shorts') { // slepen: volgorde van de planning + niet ingepland (Berend 12-12)
       const tb = $('#view').querySelector('tr[data-drag]')?.closest('table');
       if (tb && !tb.querySelector('tr.unplan')) tb.insertAdjacentHTML('beforeend', '<tr class="unplan" data-drop="unplan"><td colspan="7">Niet ingepland <span class="muted">· sleep een regel hierheen om hem uit de planning te halen</span></td></tr>');
