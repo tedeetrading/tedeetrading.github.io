@@ -629,7 +629,7 @@ const TABS = {
     let [{ data: vids }, { data: sh }] = await Promise.all([
       sb.from('hub_videos').select('*').order('datum').order('id'), sb.from('hub_shorts').select('*').order('datum').order('tijd')]);
     // ---- filter (uitklapmenu) ----
-    const FK = 'hubF_' + MODE; let F = 'alles'; try { F = localStorage.getItem(FK) || 'alles'; } catch (e) {} if (F === 'vanaf') F = 'alles';
+    const FK = 'hubF_' + MODE; let F = 'alles'; try { F = localStorage.getItem(FK) || 'alles'; } catch (e) {} if (F === 'vanaf') F = 'alles'; if (MODE === 'shorts' && !['alles','plan','unplan','nodate'].includes(F)) F = 'alles';
     const isKl = st => /klaar|ingepland|live|✅/i.test(st||'');
     const stamp = x => x.updated_at || x.created_at || '';
     const allV = vids || [];
@@ -646,6 +646,8 @@ const TABS = {
         return [...l].sort((a, b) => { if (has(a) !== has(b)) return has(a) ? -1 : 1;
           if (!has(a)) return (dagNr[a.id] || 0) - (dagNr[b.id] || 0);
           const A = upl[a.audio] || '', B = upl[b.audio] || ''; return A !== B ? (A < B ? 1 : -1) : (b.id - a.id); }); }
+      if (MODE === 'shorts') { const pl = x => /live|ingepland/i.test(x.status || '');
+        if (F === 'plan') return l.filter(pl); if (F === 'unplan') return l.filter(x => !pl(x) && x.datum); if (F === 'nodate') return l.filter(x => !pl(x) && !x.datum); return l; }
       if (F === 'klaar') return l.filter(x => isKl(x.status));
       if (F === 'open') return l.filter(x => !isKl(x.status));
       if (F.startsWith('stijl:')) return l.filter(x => x.niche === F.slice(6));
@@ -655,14 +657,14 @@ const TABS = {
       return l; };
     vids = applyF(allV); sh = applyF(sh || []);
     const SV = new Set(); if (MODE === 'shorts') { try { const { data: sf } = await sb.storage.from('hub-songs').list('shorts', { limit: 1000 }); (sf || []).forEach(f => SV.add(f.name)); } catch (e) {} }
-    const FL = { nieuw:'Laatst toegevoegd', alles:'Alles', klaar:'Klaar', open:'Nog maken' };
+    const FL = MODE === 'shorts' ? { alles:'Alles', plan:'Ingepland', unplan:'Niet ingepland', nodate:'Nog in te plannen' } : { nieuw:'Laatst toegevoegd', alles:'Alles', klaar:'Klaar', open:'Nog maken' };
     const SL = { 'soort:song':'Songs', 'soort:set':'Sets', 'soort:uurmix':'Uurmixen' };
     const fLabel = F.startsWith('stijl:') ? F.slice(6) : (FL[F] || SL[F] || 'Op datum');
     const stijlen = MODE === 'shorts' ? [] : [...new Set(allV.map(v => v.niche).filter(Boolean))].sort();
     const fItem = (k, l) => `<button class="fopt ${F===k?'on':''}" data-fo="${esc(k)}">${esc(l)}</button>`;
     const fMenu = `<div class="fmenu" id="fmenu" hidden>${Object.entries(FL).map(([k, l]) => fItem(k, l)).join('')}
       ${MODE === 'shorts' ? '' : '<div class="fsep">Soort</div>' + Object.entries(SL).map(([k, l]) => fItem(k, l)).join('')}
-      ${stijlen.length ? '<div class="fsep">Stijl</div>' + stijlen.map(n => fItem('stijl:' + n, n)).join('') : ''}<div class="fsep">Overig</div>${fItem('datum', 'Op datum')}</div>`;
+      ${stijlen.length ? '<div class="fsep">Stijl</div>' + stijlen.map(n => fItem('stijl:' + n, n)).join('') : ''}${MODE === 'shorts' ? '' : '<div class="fsep">Overig</div>' + fItem('datum', 'Op datum')}</div>`;
     const sep = (list, cols, render) => { let r = '', prev = null;
       for (const x of list) { const w = x.wk ?? week(x.d);
         if (w === 9999 && prev !== 9999 && F !== 'nieuw') r += `<tr class="unplan" data-drop="unplan"><td colspan="${cols + 1}">Niet ingepland <span class="muted">· sleep een regel hierheen om hem uit de planning te halen</span></td></tr>`;
@@ -712,7 +714,8 @@ const TABS = {
           <div class="kbar"><i style="width:${pct}%"></i></div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${sub}</div></div></div>`;
     };
     const V = vids || [];
-    const kpiHtml = MODE === 'shorts' ? kpi(sh || [], [])
+    const kpiHtml = MODE === 'shorts' ? (() => { const L = sh || [], pl = x => /live|ingepland/i.test(x.status || ''); const k = (v, l, dim) => `<div class="kpi"><div class="kv ${dim ? 'dim' : ''}">${v}</div><div class="kl">${l}</div></div>`;
+        return `<div class="kpis k3">${k(L.filter(pl).length, 'Ingepland')}${k(L.filter(x => !pl(x) && x.datum).length, 'Niet ingepland', 1)}${k(L.filter(x => !pl(x) && !x.datum).length, 'Nog in te plannen', 1)}</div>`; })()
       : kpi(V, [['Sets', V.filter(v => v.soort !== 'song' && !/uurmix/i.test(v.titel))], ['Uurmixen', V.filter(v => /uurmix/i.test(v.titel))], ['Songs', V.filter(v => v.soort === 'song')]]);
     const note = '<p class="muted">Titel met ↗ = staat op YouTube: klik om hem in Studio te openen. Status wijzigen: klik op het label, typ, Enter. YouTube-ID plakken: via ⋯ achter de regel.</p>';
     $('#view').innerHTML = MODE === 'shorts'
