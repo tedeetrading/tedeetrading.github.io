@@ -173,13 +173,14 @@
     .c-len::before { content:'· '; }
   }
   .kpis { display:grid; grid-template-columns:repeat(2,minmax(120px,170px)) minmax(220px,1fr); gap:12px; margin-bottom:16px; }
+  .kpis.k3 { grid-template-columns:repeat(3,minmax(120px,170px)) minmax(220px,1fr); }
   .kpi { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 16px; }
   .kpi .kv { font-size:32px; font-weight:800; line-height:1.1; background:linear-gradient(90deg,var(--sun),var(--orange)); -webkit-background-clip:text; color:transparent; }
   .kpi .kv.dim { background:none; color:var(--txt); }
   .kpi .kl { color:var(--dim); font-size:13px; }
   .kbar { height:8px; border-radius:8px; background:#2a2622; overflow:hidden; margin-top:8px; }
   .kbar i { display:block; height:100%; border-radius:8px; background:linear-gradient(90deg,var(--sun),var(--orange)); }
-  @media (max-width:700px){ .kpis { grid-template-columns:1fr 1fr; } .kpi.wide { grid-column:1 / -1; } }
+  @media (max-width:700px){ .kpis, .kpis.k3 { grid-template-columns:1fr 1fr; } .kpi.wide { grid-column:1 / -1; } }
   .todoadd { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
   .todoadd input, .todoadd select { background:var(--card); border:1px solid var(--line); color:var(--txt); border-radius:8px; padding:10px 12px; font-size:15px; }
   .todoadd input { flex:1; min-width:200px; }
@@ -655,7 +656,8 @@ const TABS = {
     const kpi = (list, parts) => {
       const tot = list.length, ok = list.filter(x => isKlaar(x.status)).length, pct = tot ? Math.round(ok / tot * 100) : 0;
       const sub = parts.map(([lbl, l]) => { const o = l.filter(x => isKlaar(x.status)).length; return `<span class="pill">${lbl} ${o}/${l.length}</span>`; }).join(' ');
-      return `<div class="kpis"><div class="kpi"><div class="kv">${ok}</div><div class="kl">Klaar</div></div>
+      const live = list.filter(x => /live/i.test(x.status || '')).length;
+      return `<div class="kpis ${MODE === 'shorts' ? '' : 'k3'}">${MODE === 'shorts' ? '' : `<div class="kpi"><div class="kv">${live}</div><div class="kl">Live</div></div>`}<div class="kpi"><div class="kv">${ok}</div><div class="kl">Klaar</div></div>
         <div class="kpi"><div class="kv dim">${tot - ok}</div><div class="kl">Nog te maken</div></div>
         <div class="kpi wide"><div class="kl" style="display:flex;justify-content:space-between"><span>Voortgang</span><b style="color:var(--sun)">${pct}%</b></div>
           <div class="kbar"><i style="width:${pct}%"></i></div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${sub}</div></div></div>`;
