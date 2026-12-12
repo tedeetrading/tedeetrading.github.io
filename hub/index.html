@@ -48,6 +48,7 @@
   .dnav:hover { background:var(--sun); color:#111; } .dprev { left:14px; } .dnext { right:14px; }
   .dcount { position:absolute; bottom:12px; right:16px; background:#000a; color:#fff; font-size:13px; padding:3px 9px; border-radius:20px; }
   td.c-drop { white-space:nowrap; color:var(--txt); text-align:center; }
+  td.c-drop .dtime { color:var(--dim); margin-left:4px; }
   @media (min-width:701px){
     tr:has(> td.c-thumb) > td.c-date { position:relative; text-align:center; padding-left:34px; padding-right:12px; white-space:nowrap; }
     tr:has(> td.c-thumb) > td.c-date .dgrip { position:absolute; left:12px; top:50%; transform:translateY(-50%); margin:0; }
@@ -669,7 +670,7 @@ const TABS = {
       return r; };
     const vRows = sep((vids||[]).map(v => ({ d: v.datum, v, wk: isLiveV(v) ? -2 : isPlanV(v) ? (/ingepland/i.test(v.status || '') ? -1 : 0) : 9999 })), 8, ({ d, v }) => {
       const m = esc(JSON.stringify({id:v.id})), big = v.soort !== 'song';
-      return `<tr data-id="${v.id}" ${isLiveV(v) ? '' : `data-drag="${isPlanV(v) ? 'plan' : 'unplan'}"`} class="${d===today?'today':''}">${thumbCell(v)}<td class="c-date">${isLiveV(v) ? '' : '<b class="dgrip" title="Vasthouden en slepen om de volgorde te wijzigen">≡</b>'}${stLbl(v)}${infoI(upl[v.audio] || v.created_at)}</td><td class="c-drop" data-drop-id="${v.id}">${isLiveV(v) ? nlDatum(v.live_datum || v.datum) : isPlanV(v) ? dropDag(dagNr[v.id]) : '<span class="muted">–</span>'}</td>${isLiveV(v) ? kanaalCellL(v.live_op || 'YouTube') : kanaalCell(v.soort)}
+      return `<tr data-id="${v.id}" ${isLiveV(v) ? '' : `data-drag="${isPlanV(v) ? 'plan' : 'unplan'}"`} class="${d===today?'today':''}">${thumbCell(v)}<td class="c-date">${isLiveV(v) ? '' : '<b class="dgrip" title="Vasthouden en slepen om de volgorde te wijzigen">≡</b>'}${stLbl(v)}${infoI(upl[v.audio] || v.created_at)}</td><td class="c-drop" data-drop-id="${v.id}">${isLiveV(v) ? nlDatum(v.live_datum || v.datum) : isPlanV(v) ? dropDag(dagNr[v.id]) + ' <span class="dtime">18:00</span>' : '<span class="muted">–</span>'}</td>${isLiveV(v) ? kanaalCellL(v.live_op || 'YouTube') : kanaalCell(v.soort)}
         <td class="c-video ${big?'b':''}"><div class="vrow">${titleCell('hub_videos', v)}${heartCtl(v)}${songCtl(v) || '<span class="songctl ph"></span>'}</div></td><td class="c-niche">${nicheCtl(v)}</td><td class="c-len">${esc(v.lengte)}</td>
         <td class="c-end"></td>${moreCell('hub_videos', v, {kanaal: kanalen(v.soort).join(', '), lenLabel:'Lengte', len: v.lengte})}</tr>`; });
     const sRows = sep((sh||[]).map(x => ({ d: x.datum, x })), 5, ({ d, x }) =>
@@ -790,7 +791,7 @@ const TABS = {
           if (nx) nx.before(tr); else if (pv) pv.after(tr); else { const u = view.querySelector('tr.unplan'); if (u) u.before(tr); } }
         tr.dataset.drag = inPlan ? 'plan' : 'unplan'; }
       Object.keys(dagNr).forEach(k => delete dagNr[k]); plan.forEach((x, i) => dagNr[x] = i + 1);
-      view.querySelectorAll('.c-drop[data-drop-id]').forEach(dc => { const id = +dc.dataset.dropId; if (allV.find(x => x.id === id && isLiveV(x))) return; const n = dagNr[id]; dc.innerHTML = n ? dropDag(n) : '<span class="muted">–</span>'; });
+      view.querySelectorAll('.c-drop[data-drop-id]').forEach(dc => { const id = +dc.dataset.dropId; if (allV.find(x => x.id === id && isLiveV(x))) return; const n = dagNr[id]; dc.innerHTML = n ? dropDag(n) + ' <span class="dtime">18:00</span>' : '<span class="muted">–</span>'; });
       view.querySelectorAll('tr.sep').forEach(x => x.remove());
       const ch = allV.filter(v => !isLiveV(v) && (before[v.id][0] !== v.volgorde || before[v.id][1] !== v.ingepland));
       saving = true;
