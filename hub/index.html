@@ -28,7 +28,9 @@
   th { color:var(--dim); font-weight:500; font-size:13px; }
   tr.sep td { padding:0; height:6px; background:var(--bg); border:0; }
   .vthumb { background:none; border:0; padding:0; margin-right:10px; cursor:zoom-in; vertical-align:middle; }
-  .vthumb img { width:72px; height:40px; object-fit:cover; border-radius:6px; display:block; background:#222; border:1px solid var(--line); }
+  .vthumb img { width:128px; height:72px; object-fit:cover; border-radius:6px; display:block; background:#222; border:1px solid var(--line); }
+  td.c-video:has(.vthumb) { padding-top:6px; padding-bottom:6px; }
+  @media (max-width:700px){ .vthumb img { width:96px; height:54px; } }
   .vthumb:hover img { border-color:var(--sun); }
   .detailov { position:fixed; inset:0; background:#000c; z-index:200; display:flex; align-items:center; justify-content:center; padding:20px; overflow:auto; }
   .detailbox { position:relative; background:var(--card); border:1px solid var(--line); border-radius:14px; max-width:980px; width:100%; max-height:94vh; overflow:auto; }
@@ -36,6 +38,7 @@
   .detailbox .dmeta { padding:16px 20px 20px; }
   .dlabel { font-size:12px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; margin:10px 0 4px; }
   .dtitle { font-size:18px; font-weight:700; }
+  .dplan { font-size:16px; font-weight:700; color:var(--sun); margin-bottom:6px; }
   .ddesc { white-space:pre-wrap; font:inherit; font-size:14px; line-height:1.5; margin:0; color:var(--txt); }
   .detailbox .bigclose { position:absolute; top:10px; right:10px; z-index:2; }
   .dagbtn { background:none; border:0; color:inherit; font:inherit; padding:2px 4px; border-radius:6px; cursor:pointer; } .dagbtn:hover { background:#2a2520; color:var(--sun); }
@@ -394,11 +397,12 @@ async function signed(path) {
   if (error) throw error;
   urlCache.set(path, { url: data.signedUrl, until: Date.now() + 50 * 60 * 1000 }); return data.signedUrl;
 }
+let planTxt = v => '';
 function detailView(v) {
   const ov = document.createElement('div'); ov.className = 'detailov';
   ov.innerHTML = `<div class="detailbox"><button class="bigclose" title="Sluiten (Esc)">✕</button>
     <div class="dimg"><img alt="Thumbnail"></div>
-    <div class="dmeta"><div class="dlabel">Titel op YouTube</div><div class="dtitle">${esc(v.yt_titel || v.titel)}</div>
+    <div class="dmeta">${planTxt(v) ? `<div class="dlabel">Ingepland</div><div class="dplan">${planTxt(v)}</div>` : ''}<div class="dlabel">Titel op YouTube</div><div class="dtitle">${esc(v.yt_titel || v.titel)}</div>
       ${v.yt_beschrijving ? `<div class="dlabel">Beschrijving</div><pre class="ddesc">${esc(v.yt_beschrijving)}</pre>` : '<p class="muted">Nog geen beschrijving.</p>'}
       ${v.youtube_id ? `<p><a href="https://studio.youtube.com/video/${esc(v.youtube_id)}/edit" target="_blank" rel="noopener">Openen in YouTube Studio ↗</a></p>` : ''}</div></div>`;
   const close = () => { ov.remove(); document.removeEventListener('keydown', key); };
@@ -560,7 +564,7 @@ const TABS = {
     const ordNP = (a, b) => ((a.soort === 'song' ? 0 : 1) - (b.soort === 'song' ? 0 : 1)) || String(b.created_at || '').localeCompare(String(a.created_at || '')) || b.id - a.id; // niet ingepland: nieuwste song bovenaan
     const ord = (a, b) => (a.volgorde ?? 1e9) - (b.volgorde ?? 1e9) || String(a.datum).localeCompare(String(b.datum)) || a.id - b.id;
     { const lv = allV.filter(isLiveV), pl = allV.filter(isPlanV).sort(ord), np = allV.filter(v => !isLiveV(v) && !isPlanV(v)).sort(ordNP); allV.splice(0, allV.length, ...lv, ...pl, ...np); }
-    const dagNr = {}; allV.filter(isPlanV).forEach((v, i) => dagNr[v.id] = i + 1); // dag 1..60 = volgorde van de ingeplande songs (live en sets tellen niet mee)
+    const dagNr = {}; allV.filter(isPlanV).forEach((v, i) => dagNr[v.id] = i + 1); planTxt = v => isLiveV(v) ? `Live sinds ${nlDatum(v.live_datum || v.datum)}` : isPlanV(v) ? `Dag ${dagNr[v.id]}` : 'Nog niet ingepland'; // dag 1..60 = volgorde van de ingeplande songs (live en sets tellen niet mee)
     const upl = {}; // uploadmoment per audiobestand = wanneer de song/set is toegevoegd
     { try { const { data: fl } = await sb.storage.from('hub-songs').list('', { limit: 1000 }); (fl || []).forEach(f => upl[f.name] = f.created_at); } catch (e) {} }
     const applyF = l => {
