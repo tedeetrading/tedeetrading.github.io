@@ -634,10 +634,9 @@ const TABS = {
         v = document.createElement('video'); v.src = url; v.playsInline = true; v.setAttribute('playsinline', ''); box.prepend(v); }
       $('#view').querySelectorAll('.svid video').forEach(o => { if (o !== v) o.pause(); });
       if (!player.paused) player.pause();
-      v.muted = false; v.controls = true; v.setAttribute('controlslist', 'nofullscreen'); b.remove(); box.querySelector('.sdate')?.remove();
-      if (!box.querySelector('.sbig')) { const g = document.createElement('button'); g.className = 'sbig'; g.title = 'Groot bekijken (telefoonformaat)'; g.textContent = '⛶';
-        g.onclick = ev => { ev.stopPropagation(); bigView(v); }; box.appendChild(g); }
-      v.ondblclick = ev => { ev.preventDefault(); bigView(v); };
+      v.muted = false; v.controls = true; b.remove(); box.querySelector('.sdate')?.remove();
+      // volledig scherm via de gewone knop in de balk: altijd de hele 9:16-video tonen (zwarte randen)
+      v.addEventListener('fullscreenchange', () => { v.style.objectFit = 'contain'; v.style.background = '#000'; });
       v.play().catch(() => {});
     });
     editable($('#view')); songHandlers($('#view')); nicheHandlers($('#view')); heartHandlers($('#view'));
