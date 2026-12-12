@@ -31,7 +31,7 @@
   td.c-thumb { vertical-align:middle; line-height:0; }
   tr:has(> td.c-thumb) > td { vertical-align:middle !important; }
   .vthumb { background:none; border:0; padding:0; margin:0; cursor:zoom-in; display:block; }
-  .vthumb.ph { width:160px; height:90px; background:#1a1714; cursor:default; }
+  .vthumb.noth { width:160px; height:90px; background:#1a1714; cursor:default; }
   .vthumb img { width:160px; height:90px; object-fit:cover; display:block; background:#222; }
   .vthumb:hover img { filter:brightness(1.15); }
   .detailov { position:fixed; inset:0; background:#000c; z-index:200; display:flex; align-items:center; justify-content:center; padding:20px; overflow:auto; }
@@ -372,7 +372,7 @@ const titleCell = (table, row, field='titel') => {
   const t = `<span class="ttl">${row.youtube_id ? `<a href="${yt(row.youtube_id)}" target="_blank" rel="noopener">${esc(row[field])} ↗</a>` : esc(row[field])}</span>`;
   return `${t} <span class="idtag" title="YouTube-ID (klik om te plakken)" data-t="${table}" data-m="${m}" data-f="youtube_id" data-ph="+ID">${esc(row.youtube_id||'')}</span>`;
 };
-const thumbCell = row => `<td class="c-thumb">${row.thumb ? `<button class="vthumb" data-thumb="${row.id}" title="Klik: thumbnail groot + titel, beschrijving en inplanning"><img data-src="${esc(row.thumb)}" alt=""></button>` : '<span class="vthumb ph"></span>'}</td>`;
+const thumbCell = row => `<td class="c-thumb">${row.thumb ? `<button class="vthumb" data-thumb="${row.id}" title="Klik: thumbnail groot + titel, beschrijving en inplanning"><img data-src="${esc(row.thumb)}" alt=""></button>` : '<span class="vthumb noth"></span>'}</td>`;
 const statusTag = (table, row) => {
   const ok = /klaar|ingepland|live|✅/i.test(row.status||'');
   return `<span class="pill ${ok?'ok':''}" title="Klik om de status te wijzigen" data-t="${table}" data-m="${esc(JSON.stringify({id:row.id}))}" data-f="status">${esc(row.status||'nog maken')}</span>`;
