@@ -330,7 +330,9 @@ const nlDatum = d => { const x = new Date(d+'T12:00:00'); return `${DAGEN[x.getD
 const week = d => { const x = new Date(d+'T12:00:00'); x.setDate(x.getDate() - ((x.getDay()+6)%7)); return x.toISOString().slice(0,10); };
 const DROPDAGEN = [0, 3, 5]; // drop op zondag, woensdag en vrijdag (Berend 12-12), 18:00
 const dropDag = n => { if (!n) return ''; const x = new Date(); x.setHours(12,0,0,0); let k = 0;
-  while (true) { x.setDate(x.getDate() + 1); if (DROPDAGEN.includes(x.getDay()) && ++k === n) return nlDatum(x.toISOString().slice(0,10)); } }; // dag 1 = eerstvolgende dropdag na vandaag
+  while (true) { x.setDate(x.getDate() + 1); if (DROPDAGEN.includes(x.getDay()) && ++k === n) return nlDatum(x.toISOString().slice(0,10)); } };
+const dropWd = n => n ? dropDag(n).split(' ')[0].toUpperCase() : '–'; // ZO / WO / VR
+const dropDm = n => n ? dropDag(n).split(' ').slice(1).join(' ') : ''; // dag 1 = eerstvolgende dropdag na vandaag
 const yt = id => id ? `https://studio.youtube.com/video/${id}/edit` : null;
 const badge = st => { const ok = /klaar|ingepland|live|✅/i.test(st||''); return `<span class="pill" style="${ok?'color:#111;background:var(--sun);border-color:var(--sun)':''}">${esc(st||'nog maken')}</span>`; };
 const titleCell = (table, row, field='titel') => {
@@ -581,7 +583,7 @@ const TABS = {
     const ordNP = (a, b) => ((a.soort === 'song' ? 0 : 1) - (b.soort === 'song' ? 0 : 1)) || String(b.created_at || '').localeCompare(String(a.created_at || '')) || b.id - a.id; // niet ingepland: nieuwste song bovenaan
     const ord = (a, b) => (a.volgorde ?? 1e9) - (b.volgorde ?? 1e9) || String(a.datum).localeCompare(String(b.datum)) || a.id - b.id;
     { const lv = allV.filter(isLiveV), pl = allV.filter(isPlanV).sort(ord), np = allV.filter(v => !isLiveV(v) && !isPlanV(v)).sort(ordNP); allV.splice(0, allV.length, ...lv, ...pl, ...np); }
-    const dagNr = {}; allV.filter(isPlanV).forEach((v, i) => dagNr[v.id] = i + 1); planTxt = v => isLiveV(v) ? `Live sinds ${nlDatum(v.live_datum || v.datum)}` : isPlanV(v) ? `Dag ${dagNr[v.id]} · drop ${dropDag(dagNr[v.id])}` : 'Nog niet ingepland'; // dag 1..60 = volgorde van de ingeplande songs (live en sets tellen niet mee)
+    const dagNr = {}; allV.filter(isPlanV).forEach((v, i) => dagNr[v.id] = i + 1); planTxt = v => isLiveV(v) ? `Live sinds ${nlDatum(v.live_datum || v.datum)}` : isPlanV(v) ? `Drop ${dropDag(dagNr[v.id])} · 18:00` : 'Nog niet ingepland'; // dag 1..60 = volgorde van de ingeplande songs (live en sets tellen niet mee)
     const upl = {}; // uploadmoment per audiobestand = wanneer de song/set is toegevoegd
     { try { const { data: fl } = await sb.storage.from('hub-songs').list('', { limit: 1000 }); (fl || []).forEach(f => upl[f.name] = f.created_at); } catch (e) {} }
     const applyF = l => {
@@ -613,7 +615,7 @@ const TABS = {
       return r; };
     const vRows = sep((vids||[]).map(v => ({ d: v.datum, v, wk: isLiveV(v) ? -1 : isPlanV(v) ? Math.floor((dagNr[v.id] - 1) / 7) : 9999 })), 8, ({ d, v }) => {
       const m = esc(JSON.stringify({id:v.id})), big = v.soort !== 'song';
-      return `<tr data-id="${v.id}" ${isLiveV(v) ? '' : `data-drag="${isPlanV(v) ? 'plan' : 'unplan'}"`} class="${d===today?'today':''}">${thumbCell(v)}<td class="c-date">${isLiveV(v) ? '' : '<b class="dgrip" title="Vasthouden en slepen om de volgorde te wijzigen">≡</b>'}${isLiveV(v) ? `<b style="color:var(--sun)">Live</b>` : isPlanV(v) ? `<button class="dagbtn" data-dag="${v.id}" title="Klik: andere dag kiezen">Dag ${dagNr[v.id]}</button>` : `<button class="dagbtn muted" data-dag="${v.id}" title="Klik: inplannen op een dag">Dag –</button>`}${infoI(upl[v.audio] || v.created_at)}</td><td class="c-drop" data-drop-id="${v.id}">${isLiveV(v) ? nlDatum(v.live_datum || v.datum) : isPlanV(v) ? dropDag(dagNr[v.id]) : '<span class="muted">–</span>'}</td>${isLiveV(v) ? kanaalCellL(v.live_op || 'YouTube') : kanaalCell(v.soort)}
+      return `<tr data-id="${v.id}" ${isLiveV(v) ? '' : `data-drag="${isPlanV(v) ? 'plan' : 'unplan'}"`} class="${d===today?'today':''}">${thumbCell(v)}<td class="c-date">${isLiveV(v) ? '' : '<b class="dgrip" title="Vasthouden en slepen om de volgorde te wijzigen">≡</b>'}${isLiveV(v) ? `<b style="color:var(--sun)">Live</b>` : isPlanV(v) ? `<button class="dagbtn" data-dag="${v.id}" title="Klik: andere plek kiezen (typ het dropnummer)">${dropWd(dagNr[v.id])}</button>` : `<button class="dagbtn muted" data-dag="${v.id}" title="Klik: inplannen (typ het dropnummer)">–</button>`}${infoI(upl[v.audio] || v.created_at)}</td><td class="c-drop" data-drop-id="${v.id}">${isLiveV(v) ? nlDatum(v.live_datum || v.datum) : isPlanV(v) ? dropDm(dagNr[v.id]) : '<span class="muted">–</span>'}</td>${isLiveV(v) ? kanaalCellL(v.live_op || 'YouTube') : kanaalCell(v.soort)}
         <td class="c-video ${big?'b':''}"><div class="vrow">${titleCell('hub_videos', v)}${heartCtl(v)}${songCtl(v) || '<span class="songctl ph"></span>'}</div></td><td class="c-niche">${nicheCtl(v)}</td><td class="c-len">${esc(v.lengte)}</td>
         <td class="c-status">${statusTag('hub_videos', v)}</td>${moreCell('hub_videos', v, {kanaal: kanalen(v.soort).join(', '), lenLabel:'Lengte', len: v.lengte})}</tr>`; });
     const sRows = sep((sh||[]).map(x => ({ d: x.datum, x })), 5, ({ d, x }) =>
@@ -735,13 +737,13 @@ const TABS = {
           if (nx) nx.before(tr); else if (pv) pv.after(tr); else { const u = view.querySelector('tr.unplan'); if (u) u.before(tr); } }
         tr.dataset.drag = inPlan ? 'plan' : 'unplan'; }
       Object.keys(dagNr).forEach(k => delete dagNr[k]); plan.forEach((x, i) => dagNr[x] = i + 1);
-      view.querySelectorAll('.dagbtn').forEach(bt => { const n = dagNr[+bt.dataset.dag]; bt.textContent = n ? 'Dag ' + n : 'Dag –'; bt.classList.toggle('muted', !n); const dc = view.querySelector(`.c-drop[data-drop-id="${bt.dataset.dag}"]`); if (dc) dc.innerHTML = n ? dropDag(n) : '<span class="muted">–</span>'; });
+      view.querySelectorAll('.dagbtn').forEach(bt => { const n = dagNr[+bt.dataset.dag]; bt.textContent = dropWd(n); bt.classList.toggle('muted', !n); const dc = view.querySelector(`.c-drop[data-drop-id="${bt.dataset.dag}"]`); if (dc) dc.innerHTML = n ? dropDm(n) : '<span class="muted">–</span>'; });
       view.querySelectorAll('tr.sep').forEach(x => x.remove());
       const ch = allV.filter(v => !isLiveV(v) && (before[v.id][0] !== v.volgorde || before[v.id][1] !== v.ingepland));
       saving = true;
       const res = await Promise.all(ch.map(v => sb.from('hub_videos').update({ volgorde: v.volgorde ?? null, ingepland: v.ingepland }).eq('id', v.id)));
       saving = false; const err = res.find(r => r.error);
-      toast(err ? 'Fout: ' + err.error.message : (inPlan ? 'Dag ' + dagNr[id] + ' opgeslagen' : 'Uit de planning gehaald'));
+      toast(err ? 'Fout: ' + err.error.message : (inPlan ? 'Drop ' + dropDag(dagNr[id]) + ' opgeslagen' : 'Uit de planning gehaald'));
       if (err) TABS.Planning(MODE); };
     const moveTo = (id, pos) => { // pos = dagnummer (1..), null = niet ingepland
       const plan = allV.filter(isPlanV).map(v => v.id).filter(x => x !== id);
