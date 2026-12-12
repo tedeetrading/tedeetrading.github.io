@@ -100,7 +100,7 @@
   .rvlist { display:grid; gap:6px; max-height:70vh; overflow:auto; }
   .rvit { display:flex; gap:10px; align-items:center; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--card); cursor:pointer; font-size:14px; }
   .rvit.on { outline:2px solid var(--sun); }
-  .dot { width:10px; height:10px; border-radius:50%; background:#555; flex:none; } .dot.akkoord{background:#2fbf5b} .dot.feedback{background:var(--orange)} .dot.afgekeurd{background:#d9434b}
+  .dot { width:10px; height:10px; border-radius:50%; background:#555; flex:none; } .dot.akkoord{background:#2fbf5b} .dot.feedback{background:var(--orange)} .dot.afgekeurd{background:#d9434b} .dot.live{background:#3b82f6}
   .rvhist { font-size:13px; color:var(--dim); margin-top:8px; display:grid; gap:4px; }
   .fmenu { position:absolute; right:0; top:calc(100% + 6px); z-index:5; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:6px; min-width:200px; display:grid; gap:2px; box-shadow:0 8px 24px #0008; }
   .fmenu[hidden] { display:none; }
@@ -841,7 +841,7 @@ const TABS = {
       sb.from('hub_todo').select('*').like('taak', '🎬%').order('id'),
       sb.from('hub_shorts').select('*').order('datum').order('tijd')]);
     // Shorts uit de Hub: alles met status ter controle / feedback / akkoord / afgekeurd komt hier ook (één bron, altijd actueel)
-    const SST = st => /afgekeurd/i.test(st||'') ? 'afgekeurd' : /akkoord/i.test(st||'') ? 'akkoord' : /feedback/i.test(st||'') ? 'feedback' : /controle/i.test(st||'') ? 'open' : null;
+    const SST = st => /afgekeurd/i.test(st||'') ? 'afgekeurd' : /akkoord/i.test(st||'') ? 'akkoord' : /feedback/i.test(st||'') ? 'feedback' : /controle/i.test(st||'') ? 'open' : /live|ingepland/i.test(st||'') ? 'live' : null;
     const shItems = (shs || []).filter(x => SST(x.status)).map(x => ({ file: 'short:' + x.id, sid: x.id, soort: 'short', titel: x.titel,
       info: `${nlDatum(x.datum)} ${x.tijd || ''} · ${(x.kanalen || '').split(',').filter(Boolean).join(', ')}`, beschrijving: x.beschrijving || '', st: SST(x.status) }));
     const man = [...shItems, ...man0];
@@ -849,18 +849,18 @@ const TABS = {
     const shBy = {}; shItems.forEach(i => shBy[i.file] = i);
     const stat = f => { if (shBy[f]) return shBy[f].st; const l = log[f] || []; const x = l[l.length - 1]; if (!x) return 'open';
       return /^🎬 Akkoord/.test(x.taak) ? 'akkoord' : /^🎬 Afgekeurd/.test(x.taak) ? 'afgekeurd' : 'feedback'; };
-    const lab = { open:'Te controleren', akkoord:'Akkoord', feedback:'Feedback gegeven', afgekeurd:'Afgekeurd' };
+    const lab = { open:'Te controleren', akkoord:'Akkoord', feedback:'Feedback gegeven', afgekeurd:'Afgekeurd', live:'Live / ingepland' };
     let filter = window._rvf || 'open', soort = window._rvs || 'alle';
     const isShort = i => (i.soort || '').toLowerCase() === 'short' || (!i.soort && /short/i.test((i.file || '') + ' ' + (i.info || '')));
     const sOk = i => soort === 'alle' || (soort === 'short') === isShort(i);
     const items = () => man.filter(i => sOk(i) && (filter === 'alle' || stat(i.file) === filter));
     let idx = Math.min(window._rvi || 0, Math.max(0, items().length - 1));
     const counts = k => man.filter(i => sOk(i) && (k === 'alle' || stat(i.file) === k)).length;
-    const nS = k => man.filter(i => k === 'alle' || (k === 'short') === isShort(i)).length;
+    const nS = k => man.filter(i => (k === 'alle' || (k === 'short') === isShort(i)) && (filter === 'alle' || stat(i.file) === filter)).length;
     const draw = () => {
       const L = items(), it = L[idx];
       const tabsS = [['alle','Alles'],['video',"Video's"],['short','Shorts']].map(([k,l]) => `<button class="${k===soort?'on':''}" data-s="${k}">${l}<span class="n">${nS(k)}</span></button>`).join('');
-      const tabsF = ['open','feedback','akkoord','afgekeurd','alle'].map(k => `<button class="${k===filter?'on':''}" data-f="${k}">${k==='alle'?'Alle':lab[k]}<span class="n">${counts(k)}</span></button>`).join('');
+      const tabsF = ['open','feedback','akkoord','afgekeurd','live','alle'].map(k => `<button class="${k===filter?'on':''}" data-f="${k}">${k==='alle'?'Alle':lab[k]}<span class="n">${counts(k)}</span></button>`).join('');
       if (!it) { $('#view').innerHTML = `<h2>Controle</h2><div class="seg">${tabsS}</div> <div class="seg">${tabsF}</div><p class="muted">Niets in deze lijst. ${filter==='open'?'Alles is gecontroleerd 🎉':''}</p>`; bind(); return; }
       const hist = (log[it.file] || []).map(t => `<div>${esc(t.taak.replace(/^🎬 /,''))}${t.klaar && /Feedback/.test(t.taak) ? ' · ✅ verwerkt' : ''}</div>`).join('');
       $('#view').innerHTML = `<h2>Controle</h2><div class="seg">${tabsS}</div> <div class="seg">${tabsF}</div>
