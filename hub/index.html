@@ -287,6 +287,7 @@
   #qpanel .qi button { background:none; border:0; color:var(--dim); cursor:pointer; font-size:14px; }
   body:has(#pbar:not([hidden])) main { padding-bottom:calc(150px + env(safe-area-inset-bottom)); }
   @media (max-width:700px){ #qpanel { width:100vw; bottom:0; } }
+  .shead { max-width:900px; margin:18px auto 10px; padding:12px 4px 0; color:var(--sun); font-weight:700; border-top:1px dashed var(--line); }
   .sgrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:0 auto 16px; max-width:900px; }
   @media (max-width:900px){ .sgrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   @media (max-width:520px){ .sgrid { grid-template-columns:1fr; } }
@@ -674,7 +675,8 @@ const TABS = {
     const sRows = sep((sh||[]).map(x => ({ d: x.datum, x })), 5, ({ d, x }) =>
       `<tr data-id="${x.id}" class="${d===today?'today':''}"><td class="c-date ${d===today?'b':''}">${nlDatum(d)}${d===today?' (vandaag)':''}</td>
         <td class="c-len">${esc(x.tijd)}</td>${kanaalCell('short')}<td class="c-video"><div class="vrow">${titleCell('hub_shorts', x)}</div></td><td class="c-status">${shStatus('hub_shorts', x)}</td>${moreCell('hub_shorts', x, {kanaal: kanalen('short').join(', '), lenLabel:'Tijd', len: x.tijd})}</tr>`);
-    const sCards = (sh||[]).map(x => { const d = x.datum, has = SV.has(x.id + '.mp4'), m = esc(JSON.stringify({id:x.id}));
+    const shPlan = x => /live|ingepland/i.test(x.status || '');
+    const sCard = x => { const d = x.datum, has = SV.has(x.id + '.mp4'), m = esc(JSON.stringify({id:x.id}));
       return `<div class="scard ${d===today?'today':''}" data-id="${x.id}"><div class="flip">
         <div class="sface fr"><div class="svid" ${has ? `data-vid="shorts/${x.id}.mp4"` : ''}>${has ? '<button class="splay" title="Afspelen">▶</button>' : '<div class="sph">Nog geen video</div>'}
           <span class="sdate">${nlDatum(d)} · ${esc(x.tijd||'')}</span></div>
@@ -689,7 +691,8 @@ const TABS = {
           <div data-t="hub_shorts" data-m="${m}" data-f="beschrijving" data-multi="1" data-ph="(caption + link + hashtags)" class="idtag desc">${esc(x.beschrijving||'')}</div>
           ${(x.kanalen ?? 'youtube').includes('youtube') ? (x.youtube_id ? `<div class="morebtns"><a class="btn ghost" href="https://youtube.com/shorts/${x.youtube_id}" target="_blank" rel="noopener">Bekijk op YouTube</a></div>` : `<div class="row"><span class="muted">YouTube-ID</span><span data-t="hub_shorts" data-m="${m}" data-f="youtube_id" data-ph="(plakken)" class="idtag">${esc(x.youtube_id||'')}</span></div>`) : ''}
           <div style="flex:1"></div><div class="sbar" style="padding:0">${has ? '<span></span>' : '<span class="muted">Nog geen video</span>'}<button class="sflip">↻ Terug</button></div></div>
-      </div></div>`; }).join('');
+      </div></div>`; };
+    const sCards = (sh||[]).filter(shPlan).map(sCard).join(''), sCardsU = (sh||[]).filter(x => !shPlan(x)).map(sCard).join('');
     const bar = title => `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
         <h2 style="margin:0">${title}</h2><span class="spacer"></span><div class="tbar">
         <button class="btn ghost" id="shiftMin">◀ 1 dag<span class="lg"> eerder</span></button>
@@ -712,7 +715,7 @@ const TABS = {
       : kpi(V, [['Sets', V.filter(v => v.soort !== 'song' && !/uurmix/i.test(v.titel))], ['Uurmixen', V.filter(v => /uurmix/i.test(v.titel))], ['Songs', V.filter(v => v.soort === 'song')]]);
     const note = '<p class="muted">Titel met ↗ = staat op YouTube: klik om hem in Studio te openen. Status wijzigen: klik op het label, typ, Enter. YouTube-ID plakken: via ⋯ achter de regel.</p>';
     $('#view').innerHTML = MODE === 'shorts'
-      ? bar('Shorts') + kpiHtml + `<div class="sgrid">${sCards}</div>` + '<p class="muted">Klik op ▶ om een short te bekijken. ↻ Details draait de kaart om. Status, YouTube-ID en notitie: klik, typ, Enter.</p>'
+      ? bar('Shorts') + kpiHtml + `<div class="shead">Ingepland <span class="muted">· live of ingepland op de kanalen</span></div><div class="sgrid">${sCards || '<p class="muted">Nog niets ingepland.</p>'}</div><div class="shead">Niet ingepland <span class="muted">· nog niet op de kanalen gezet</span></div><div class="sgrid">${sCardsU}</div>` + '<p class="muted">Klik op ▶ om een short te bekijken. ↻ Details draait de kaart om. Status, YouTube-ID en notitie: klik, typ, Enter.</p>'
       : bar("Video's: dag 1–60") + kpiHtml + `<table><tr><th class="c-thumb"></th><th>Status</th><th>Drop</th><th style="text-align:center">Kanaal</th><th>Video</th><th>Stijl</th><th>Lengte</th><th style="position:relative;width:60px"><button class="shufbtn" id="shufBtn" title="Shuffle: alles in willekeurige volgorde afspelen"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.9 3.9-1.25-1.67L13.4 6H17V3zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-3.6L5.6 8H3V6zm0 10h2.6l2.15-2.87L9 14.8 7.4 18H3v-2z"/></svg></button></th></tr>${vRows}</table>` + note;
     let selecting = false, sel = [];
     const tabel = MODE === 'shorts' ? 'hub_shorts' : 'hub_videos';
