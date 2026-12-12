@@ -27,6 +27,11 @@
   th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
   th { color:var(--dim); font-weight:500; font-size:13px; }
   tr.sep td { padding:0; height:6px; background:var(--bg); border:0; }
+  .dgrip { cursor:grab; color:var(--dim); margin-right:8px; font-size:16px; user-select:none; touch-action:none; padding:4px 2px; }
+  .dgrip:hover { color:var(--sun); }
+  tr.dragging { opacity:.85; background:#2a2520; position:relative; z-index:3; box-shadow:0 6px 18px #0008; }
+  tr.over td { box-shadow:inset 0 2px 0 var(--sun); }
+  tr.unplan td { padding:14px 12px; color:var(--sun); font-weight:700; border-top:1px dashed var(--line); background:var(--bg); }
   tr.today td { background:#2a1f0d; }
   td.b { font-weight:700; }
   [contenteditable] { outline:none; border-radius:6px; padding:2px 4px; margin:-2px -4px; }
@@ -517,8 +522,9 @@ const TABS = {
     const stamp = x => x.updated_at || x.created_at || '';
     const allV = vids || [];
     const isLiveV = v => /live/i.test(v.status || '');
-    const isPlanV = v => !isLiveV(v) && v.soort === 'song'; // sets/uurmixen zijn nog niet ingepland (Berend 12-12)
-    { const lv = allV.filter(isLiveV), pl = allV.filter(isPlanV), np = allV.filter(v => !isLiveV(v) && !isPlanV(v)); allV.splice(0, allV.length, ...lv, ...pl, ...np); }
+    const isPlanV = v => !isLiveV(v) && (v.ingepland ?? (v.soort === 'song')); // sets/uurmixen nog niet ingepland (Berend 12-12); slepen bepaalt ingepland + volgorde
+    const ord = (a, b) => (a.volgorde ?? 1e9) - (b.volgorde ?? 1e9) || String(a.datum).localeCompare(String(b.datum)) || a.id - b.id;
+    { const lv = allV.filter(isLiveV), pl = allV.filter(isPlanV).sort(ord), np = allV.filter(v => !isLiveV(v) && !isPlanV(v)).sort(ord); allV.splice(0, allV.length, ...lv, ...pl, ...np); }
     const dagNr = {}; allV.filter(isPlanV).forEach((v, i) => dagNr[v.id] = i + 1); // dag 1..60 = volgorde van de ingeplande songs (live en sets tellen niet mee)
     const upl = {}; // uploadmoment per audiobestand = wanneer de song/set is toegevoegd
     { try { const { data: fl } = await sb.storage.from('hub-songs').list('', { limit: 1000 }); (fl || []).forEach(f => upl[f.name] = f.created_at); } catch (e) {} }
@@ -545,11 +551,13 @@ const TABS = {
       ${MODE === 'shorts' ? '' : '<div class="fsep">Soort</div>' + Object.entries(SL).map(([k, l]) => fItem(k, l)).join('')}
       ${stijlen.length ? '<div class="fsep">Stijl</div>' + stijlen.map(n => fItem('stijl:' + n, n)).join('') : ''}<div class="fsep">Overig</div>${fItem('datum', 'Op datum')}</div>`;
     const sep = (list, cols, render) => { let r = '', prev = null;
-      for (const x of list) { const w = x.wk ?? week(x.d); if (F !== 'nieuw' && prev && w !== prev) r += `<tr class="sep"><td colspan="${cols}"></td></tr>`; prev = w; r += render(x); }
+      for (const x of list) { const w = x.wk ?? week(x.d);
+        if (w === 9999 && prev !== 9999 && F !== 'nieuw') r += `<tr class="unplan" data-drop="unplan"><td colspan="${cols + 1}">Niet ingepland <span class="muted">· sleep een regel hierheen om hem uit de planning te halen</span></td></tr>`;
+        else if (F !== 'nieuw' && prev && w !== prev) r += `<tr class="sep"><td colspan="${cols}"></td></tr>`; prev = w; r += render(x); }
       return r; };
     const vRows = sep((vids||[]).map(v => ({ d: v.datum, v, wk: isLiveV(v) ? -1 : isPlanV(v) ? Math.floor((dagNr[v.id] - 1) / 7) : 9999 })), 6, ({ d, v }) => {
       const m = esc(JSON.stringify({id:v.id})), big = v.soort !== 'song';
-      return `<tr data-id="${v.id}" class="${d===today?'today':''}"><td class="c-date">${isLiveV(v) ? `<b style="color:var(--sun)">Live</b> <span class="muted">${nlDatum(v.live_datum || v.datum)}</span>` : isPlanV(v) ? `Dag ${dagNr[v.id]}` : '<span class="muted">Dag –</span>'}${infoI(upl[v.audio] || v.created_at)}</td>${isLiveV(v) ? kanaalCellL(v.live_op || 'YouTube') : kanaalCell(v.soort)}
+      return `<tr data-id="${v.id}" ${isLiveV(v) ? '' : `data-drag="${isPlanV(v) ? 'plan' : 'unplan'}"`} class="${d===today?'today':''}"><td class="c-date">${isLiveV(v) ? '' : '<b class="dgrip" title="Vasthouden en slepen om de volgorde te wijzigen">≡</b>'}${isLiveV(v) ? `<b style="color:var(--sun)">Live</b> <span class="muted">${nlDatum(v.live_datum || v.datum)}</span>` : isPlanV(v) ? `Dag ${dagNr[v.id]}` : '<span class="muted">Dag –</span>'}${infoI(upl[v.audio] || v.created_at)}</td>${isLiveV(v) ? kanaalCellL(v.live_op || 'YouTube') : kanaalCell(v.soort)}
         <td class="c-video ${big?'b':''}"><div class="vrow">${titleCell('hub_videos', v)}${heartCtl(v)}${songCtl(v) || '<span class="songctl ph"></span>'}</div></td><td class="c-niche">${nicheCtl(v)}</td><td class="c-len">${esc(v.lengte)}</td>
         <td class="c-status">${statusTag('hub_videos', v)}</td>${moreCell('hub_videos', v, {kanaal: kanalen(v.soort).join(', '), lenLabel:'Lengte', len: v.lengte})}</tr>`; });
     const sRows = sep((sh||[]).map(x => ({ d: x.datum, x })), 5, ({ d, x }) =>
@@ -655,6 +663,35 @@ const TABS = {
       v.play().catch(() => {});
     });
     editable($('#view')); songHandlers($('#view')); nicheHandlers($('#view')); heartHandlers($('#view'));
+    if (MODE !== 'shorts') { // slepen: volgorde van de planning + niet ingepland (Berend 12-12)
+      const tb = $('#view').querySelector('tr[data-drag]')?.closest('table');
+      if (tb && !tb.querySelector('tr.unplan')) tb.insertAdjacentHTML('beforeend', '<tr class="unplan" data-drop="unplan"><td colspan="7">Niet ingepland <span class="muted">· sleep een regel hierheen om hem uit de planning te halen</span></td></tr>');
+      const targets = () => [...$('#view').querySelectorAll('tr[data-drag], tr.unplan')];
+      $('#view').querySelectorAll('tr[data-drag]').forEach(row => {
+        const grip = row.querySelector('.dgrip'); if (!grip) return;
+        let timer = null, drag = false, y0 = 0;
+        const start = e => { y0 = e.clientY; const go = () => { drag = true; row.classList.add('dragging'); if (navigator.vibrate) navigator.vibrate(15); };
+          if (e.pointerType === 'mouse') go(); else timer = setTimeout(go, 250); grip.setPointerCapture(e.pointerId); e.preventDefault(); };
+        const move = e => { if (!drag) { if (Math.abs(e.clientY - y0) > 8) clearTimeout(timer); return; }
+          e.preventDefault(); row.style.transform = `translateY(${e.clientY - y0}px)`;
+          targets().forEach(r => r.classList.remove('over'));
+          const t = targets().find(r => r !== row && (() => { const b = r.getBoundingClientRect(); return e.clientY > b.top && e.clientY < b.bottom; })()); if (t) t.classList.add('over'); };
+        const end = async () => { clearTimeout(timer); if (!drag) return; drag = false; row.style.transform = ''; row.classList.remove('dragging');
+          const t = targets().find(r => r.classList.contains('over')); targets().forEach(r => r.classList.remove('over')); if (!t) return;
+          const id = +row.dataset.id;
+          const plan = allV.filter(isPlanV).map(v => v.id).filter(x => x !== id);
+          let inPlan = true;
+          if (t.classList.contains('unplan') || t.dataset.drag === 'unplan') inPlan = false;
+          else { const ti = plan.indexOf(+t.dataset.id); const down = row.getBoundingClientRect().top > t.getBoundingClientRect().top ? 0 : 1; plan.splice(ti < 0 ? plan.length : ti + down, 0, id); }
+          const ups = plan.map((x, i) => sb.from('hub_videos').update({ volgorde: i + 1, ingepland: true }).eq('id', x));
+          if (!inPlan) ups.push(sb.from('hub_videos').update({ ingepland: false }).eq('id', id));
+          const res = await Promise.all(ups); const err = res.find(r => r.error);
+          toast(err ? 'Fout: ' + err.error.message : (inPlan ? 'Volgorde opgeslagen' : 'Uit de planning gehaald'));
+          TABS.Planning(MODE); };
+        grip.addEventListener('pointerdown', start); grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+        grip.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });
+      });
+    }
     const shuffleAll = e => { e.stopPropagation();
       const items = [...$('#view').querySelectorAll('.songctl .playbtn')].map(b => ({ audio: b.dataset.audio, title: b.dataset.title }));
       if (!items.length) return toast('Nog niets om af te spelen');
