@@ -673,7 +673,7 @@ const TABS = {
         let timer = null, drag = false, y0 = 0, lastY = 0, scrollT = null;
         const findT = y => targets().find(r => r !== row && (() => { const bx = r.getBoundingClientRect(); return y > bx.top && y < bx.bottom; })());
         const autoscroll = () => { clearInterval(scrollT); scrollT = setInterval(() => { if (!drag) return clearInterval(scrollT);
-          const v = lastY < 90 ? -14 : lastY > innerHeight - 140 ? 14 : 0; if (v) { scrollBy(0, v); mark(lastY); } }, 30); };
+          const moved = Math.abs(lastY - y0) > 12; const v = !moved ? 0 : lastY < 50 ? -12 : lastY > innerHeight - 50 ? 12 : 0; if (v) { scrollBy(0, v); mark(lastY); } }, 30); };
         const mark = y => { targets().forEach(r => r.classList.remove('over')); const t = findT(y); if (t) t.classList.add('over'); };
         const start = e => { y0 = lastY = e.clientY; const go = () => { drag = true; row.classList.add('dragging'); document.body.classList.add('dragmode'); autoscroll(); if (navigator.vibrate) navigator.vibrate(15); };
           if (e.pointerType === 'mouse') go(); else timer = setTimeout(go, 250); try { grip.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); };
