@@ -233,6 +233,11 @@
   :fullscreen video, :fullscreen.svid video, :-webkit-full-screen video { object-fit:contain !important; background:#000; }
   /* volledig scherm: altijd de hele telefoonvideo (9:16) tonen, met zwarte randen, nooit bijsnijden */
   video:fullscreen, video:-webkit-full-screen { object-fit:contain !important; background:#000; }
+  .sbig { position:absolute; top:8px; right:8px; z-index:3; width:34px; height:34px; border-radius:8px; border:0; background:rgba(0,0,0,.65); color:#fff; font-size:18px; cursor:pointer; }
+  .bigview { position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.92); display:flex; align-items:center; justify-content:center; }
+  .bigphone { height:96vh; aspect-ratio:9/16; max-width:96vw; background:#000; border-radius:22px; overflow:hidden; box-shadow:0 0 0 3px #333, 0 20px 60px #000; }
+  .bigphone video { width:100%; height:100%; object-fit:contain; display:block; background:#000; }
+  .bigclose { position:fixed; top:16px; right:20px; width:44px; height:44px; border-radius:50%; border:0; background:#222; color:#fff; font-size:20px; cursor:pointer; }
   .svid .sph { color:var(--dim); font-size:13px; text-align:center; padding:12px; }
   .svid .splay { position:absolute; width:64px; height:64px; border-radius:50%; border:0; background:rgba(255,196,46,.92); color:#111; font-size:26px; cursor:pointer; }
   .svid .sdate { position:absolute; top:10px; left:10px; background:rgba(0,0,0,.6); padding:2px 8px; border-radius:999px; font-size:12px; }
@@ -487,6 +492,18 @@ function editable(el) {
   });
 }
 
+// Grote weergave voor shorts: altijd telefoonformaat (9:16) over de volle schermhoogte, met zwarte randen.
+function bigView(src) {
+  const t = src.currentTime || 0; src.pause();
+  const ov = document.createElement('div'); ov.className = 'bigview';
+  ov.innerHTML = '<div class="bigphone"><video controls playsinline controlslist="nofullscreen"></video></div><button class="bigclose" title="Sluiten (Esc)">✕</button>';
+  const v = ov.querySelector('video'); v.src = src.currentSrc || src.src; v.currentTime = t;
+  const close = () => { const nt = v.currentTime; v.pause(); ov.remove(); document.removeEventListener('keydown', key); src.currentTime = nt; };
+  const key = e => { if (e.key === 'Escape') close(); };
+  ov.onclick = e => { if (e.target === ov || e.target.classList.contains('bigclose')) close(); };
+  document.addEventListener('keydown', key); document.body.appendChild(ov); v.play().catch(() => {});
+}
+
 const TABS = {
   async Planning(MODE = 'planning') {
     let [{ data: vids }, { data: sh }] = await Promise.all([
@@ -617,7 +634,10 @@ const TABS = {
         v = document.createElement('video'); v.src = url; v.playsInline = true; v.setAttribute('playsinline', ''); box.prepend(v); }
       $('#view').querySelectorAll('.svid video').forEach(o => { if (o !== v) o.pause(); });
       if (!player.paused) player.pause();
-      v.muted = false; v.controls = true; b.remove(); box.querySelector('.sdate')?.remove();
+      v.muted = false; v.controls = true; v.setAttribute('controlslist', 'nofullscreen'); b.remove(); box.querySelector('.sdate')?.remove();
+      if (!box.querySelector('.sbig')) { const g = document.createElement('button'); g.className = 'sbig'; g.title = 'Groot bekijken (telefoonformaat)'; g.textContent = '⛶';
+        g.onclick = ev => { ev.stopPropagation(); bigView(v); }; box.appendChild(g); }
+      v.ondblclick = ev => { ev.preventDefault(); bigView(v); };
       v.play().catch(() => {});
     });
     editable($('#view')); songHandlers($('#view')); nicheHandlers($('#view')); heartHandlers($('#view'));
