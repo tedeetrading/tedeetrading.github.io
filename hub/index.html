@@ -663,7 +663,7 @@ const TABS = {
         <div class="sface fr"><div class="svid" ${has ? `data-vid="shorts/${x.id}.mp4"` : ''}>${has ? '<button class="splay" title="Afspelen">▶</button>' : '<div class="sph">Nog geen video</div>'}
           <span class="sdate">${nlDatum(d)} · ${esc(x.tijd||'')}</span></div>
           <div class="sinfo">${titleCell('hub_shorts', x)}</div>
-          <div class="sbar">${shStatus('hub_shorts', x)}<button class="sflip" title="Omdraaien: details">↻ Details</button></div></div>
+          <div class="sbar"><span style="display:flex;align-items:center;gap:10px">${shStatus('hub_shorts', x)}<span class="icons" style="display:inline-flex;gap:4px">${['TikTok','YouTube','Facebook','Instagram'].filter(k => (x.kanalen ?? 'youtube,tiktok,instagram,facebook').split(',').includes(k.toLowerCase())).map(k => `<span title="${k === 'YouTube' ? 'YouTube Shorts' : k}" class="ic">${ICON[k]}</span>`).join('')}</span></span><button class="sflip" title="Omdraaien: details">↻ Details</button></div></div>
         <div class="sface bk"><div style="font-weight:700;color:var(--sun)">${esc(x.titel||'')}</div>
           <div class="row"><span class="muted">Datum</span><span>${nlDatum(d)}${d===today?' (vandaag)':''}</span></div>
           <div class="row"><span class="muted">Tijd</span><span>${esc(x.tijd||'')}</span></div>
