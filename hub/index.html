@@ -43,6 +43,10 @@
   .dplan { font-size:16px; font-weight:700; color:var(--sun); margin-bottom:6px; }
   .ddesc { white-space:pre-wrap; font:inherit; font-size:14px; line-height:1.5; margin:0; color:var(--txt); }
   .detailbox .bigclose { position:absolute; top:10px; right:10px; z-index:2; }
+  .detailbox .dimg { position:relative; }
+  .dnav { position:absolute; top:50%; transform:translateY(-50%); width:52px; height:52px; border-radius:50%; border:0; background:#000a; color:#fff; font-size:34px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0 0 4px; }
+  .dnav:hover { background:var(--sun); color:#111; } .dprev { left:14px; } .dnext { right:14px; }
+  .dcount { position:absolute; bottom:12px; right:16px; background:#000a; color:#fff; font-size:13px; padding:3px 9px; border-radius:20px; }
   td.c-drop { white-space:nowrap; color:var(--txt); text-align:center; }
   @media (min-width:701px){
     tr:has(> td.c-thumb) > td.c-date { position:relative; text-align:center; padding-left:34px; padding-right:12px; white-space:nowrap; }
@@ -454,23 +458,35 @@ async function signed(path) {
   urlCache.set(path, { url: data.signedUrl, until: Date.now() + 50 * 60 * 1000 }); return data.signedUrl;
 }
 let planTxt = v => '';
-function detailView(v) {
+function detailView(v, list) {
+  list = (list && list.length) ? list : [v];
+  let i = Math.max(0, list.findIndex(x => x.id === v.id));
   const ov = document.createElement('div'); ov.className = 'detailov';
-  ov.innerHTML = `<div class="detailbox"><button class="bigclose" title="Sluiten (Esc)">✕</button>
-    <div class="dimg"><img alt="Thumbnail"></div>
+  const draw = () => {
+    const v = list[i];
+    ov.innerHTML = `<div class="detailbox"><button class="bigclose" title="Sluiten (Esc)">✕</button>
+    <div class="dimg"><img alt="Thumbnail">${list.length > 1 ? `<button class="dnav dprev" title="Vorige (←)">‹</button><button class="dnav dnext" title="Volgende (→)">›</button><span class="dcount">${i + 1} / ${list.length}</span>` : ''}</div>
     <div class="dmeta">${planTxt(v) ? `<div class="dlabel">Ingepland</div><div class="dplan">${planTxt(v)}</div>` : ''}<div class="dlabel">Titel op YouTube</div><div class="dtitle">${esc(v.yt_titel || v.titel)}</div>
       ${v.yt_beschrijving ? `<div class="dlabel">Beschrijving</div><pre class="ddesc">${esc(v.yt_beschrijving)}</pre>` : '<p class="muted">Nog geen beschrijving.</p>'}
       ${v.youtube_id ? `<p><a href="https://studio.youtube.com/video/${esc(v.youtube_id)}/edit" target="_blank" rel="noopener">Openen in YouTube Studio ↗</a></p>` : ''}</div></div>`;
+    signed(v.thumb).then(u => { const im = ov.querySelector('.dimg img'); if (im && list[i] === v) im.src = u; }).catch(() => {});
+    [list[i - 1], list[i + 1]].forEach(x => x && x.thumb && signed(x.thumb).catch(() => {}));
+  };
+  const go = d => { const n = i + d; if (n < 0 || n >= list.length) return; i = n; draw(); };
   const close = () => { ov.remove(); document.removeEventListener('keydown', key); };
-  const key = e => { if (e.key === 'Escape') close(); };
-  ov.onclick = e => { if (e.target === ov || e.target.classList.contains('bigclose')) close(); };
-  document.addEventListener('keydown', key); document.body.appendChild(ov);
-  signed(v.thumb).then(u => ov.querySelector('.dimg img').src = u).catch(() => {});
+  const key = e => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); go(1); } };
+  ov.onclick = e => { const t = e.target;
+    if (t === ov || t.classList.contains('bigclose')) close();
+    else if (t.classList.contains('dprev')) go(-1); else if (t.classList.contains('dnext')) go(1); };
+  let sx = null; ov.addEventListener('touchstart', e => sx = e.touches[0].clientX, { passive: true });
+  ov.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); sx = null; });
+  document.addEventListener('keydown', key); document.body.appendChild(ov); draw();
 }
 function thumbHandlers(root, rows) {
   const byId = Object.fromEntries((rows || []).map(r => [r.id, r]));
   root.querySelectorAll('.vthumb img[data-src]').forEach(img => signed(img.dataset.src).then(u => img.src = u).catch(() => {}));
-  root.querySelectorAll('.vthumb').forEach(b => b.onclick = e => { e.stopPropagation(); const v = byId[+b.dataset.thumb]; if (v) detailView(v); });
+  root.querySelectorAll('.vthumb[data-thumb]').forEach(b => b.onclick = e => { e.stopPropagation(); const v = byId[+b.dataset.thumb]; if (!v) return;
+    const list = [...root.querySelectorAll('.vthumb[data-thumb]')].map(x => byId[+x.dataset.thumb]).filter(Boolean); detailView(v, list); });
 }
 function prefetchNext() { if (queue[0]) signed(queue[0].audio).catch(() => {}); }
 function mediaSession() {
