@@ -666,24 +666,44 @@ const TABS = {
       v.play().catch(() => {});
     });
     editable($('#view')); songHandlers($('#view')); nicheHandlers($('#view')); heartHandlers($('#view'));
-    const moveTo = async (id, pos) => { // pos = dagnummer (1..), null = niet ingepland
+    let saving = false;
+    const resort = () => { const lv = allV.filter(isLiveV), pl = allV.filter(isPlanV).sort(ord), np = allV.filter(v => !isLiveV(v) && !isPlanV(v)).sort(ord); allV.splice(0, allV.length, ...lv, ...pl, ...np); };
+    // Snel verplaatsen: direct in beeld, daarna alleen gewijzigde regels opslaan (geen herladen → loopt niet vast)
+    const applyMove = async (id, plan, inPlan) => {
+      const view = $('#view'), byId = Object.fromEntries(allV.map(v => [v.id, v]));
+      const before = Object.fromEntries(allV.map(v => [v.id, [v.volgorde, v.ingepland]]));
+      plan.forEach((x, i) => { byId[x].volgorde = i + 1; byId[x].ingepland = true; });
+      if (!inPlan) byId[id].ingepland = false;
+      resort();
+      const tr = view.querySelector(`tr[data-id="${id}"]`);
+      if (tr) { if (!inPlan) { const u = view.querySelector('tr.unplan'); if (u) u.after(tr); }
+        else { const k = plan.indexOf(id); const nx = plan.slice(k + 1).map(x => view.querySelector(`tr[data-id="${x}"]`)).find(Boolean);
+          const pv = plan.slice(0, k).reverse().map(x => view.querySelector(`tr[data-id="${x}"]`)).find(Boolean);
+          if (nx) nx.before(tr); else if (pv) pv.after(tr); else { const u = view.querySelector('tr.unplan'); if (u) u.before(tr); } }
+        tr.dataset.drag = inPlan ? 'plan' : 'unplan'; }
+      Object.keys(dagNr).forEach(k => delete dagNr[k]); plan.forEach((x, i) => dagNr[x] = i + 1);
+      view.querySelectorAll('.dagbtn').forEach(bt => { const n = dagNr[+bt.dataset.dag]; bt.textContent = n ? 'Dag ' + n : 'Dag –'; bt.classList.toggle('muted', !n); });
+      view.querySelectorAll('tr.sep').forEach(x => x.remove());
+      const ch = allV.filter(v => !isLiveV(v) && (before[v.id][0] !== v.volgorde || before[v.id][1] !== v.ingepland));
+      saving = true;
+      const res = await Promise.all(ch.map(v => sb.from('hub_videos').update({ volgorde: v.volgorde ?? null, ingepland: v.ingepland }).eq('id', v.id)));
+      saving = false; const err = res.find(r => r.error);
+      toast(err ? 'Fout: ' + err.error.message : (inPlan ? 'Dag ' + dagNr[id] + ' opgeslagen' : 'Uit de planning gehaald'));
+      if (err) TABS.Planning(MODE); };
+    const moveTo = (id, pos) => { // pos = dagnummer (1..), null = niet ingepland
       const plan = allV.filter(isPlanV).map(v => v.id).filter(x => x !== id);
       if (pos != null) plan.splice(Math.max(0, Math.min(plan.length, pos - 1)), 0, id);
-      const sy = scrollY;
-      const ups = plan.map((x, i) => sb.from('hub_videos').update({ volgorde: i + 1, ingepland: true }).eq('id', x));
-      if (pos == null) ups.push(sb.from('hub_videos').update({ ingepland: false }).eq('id', id));
-      const res = await Promise.all(ups); const err = res.find(r => r.error);
-      toast(err ? 'Fout: ' + err.error.message : (pos == null ? 'Uit de planning gehaald' : 'Verplaatst naar dag ' + pos));
-      await TABS.Planning(MODE); scrollTo(0, sy); };
+      return applyMove(id, plan, pos != null); };
     $('#view').querySelectorAll('.dagbtn').forEach(b => b.onclick = e => { e.stopPropagation();
       const td = b.parentElement, id = +b.dataset.dag, cur = dagNr[id] || '';
       const inp = document.createElement('input'); inp.type = 'text'; inp.inputMode = 'numeric'; inp.className = 'daginp'; inp.value = cur; inp.placeholder = 'dag of -';
       b.replaceWith(inp); inp.focus(); inp.select();
       let done = false;
       const fin = ok => { if (done) return; done = true; const v = inp.value.trim();
-        if (!ok || v === String(cur)) return TABS.Planning(MODE);
+        inp.replaceWith(b);
+        if (!ok || v === String(cur)) return;
         if (v === '' || v === '-' || v === '–') return moveTo(id, null);
-        const n = parseInt(v, 10); if (!n || n < 1) { toast('Typ een dagnummer, of - voor niet ingepland'); return TABS.Planning(MODE); }
+        const n = parseInt(v, 10); if (!n || n < 1) return toast('Typ een dagnummer, of - voor niet ingepland');
         moveTo(id, n); };
       inp.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); fin(true); } if (ev.key === 'Escape') fin(false); };
       inp.onblur = () => fin(true); });
@@ -691,6 +711,7 @@ const TABS = {
       const tb = $('#view').querySelector('tr[data-drag]')?.closest('table');
       if (tb && !tb.querySelector('tr.unplan')) tb.insertAdjacentHTML('beforeend', '<tr class="unplan" data-drop="unplan"><td colspan="7">Niet ingepland <span class="muted">· sleep een regel hierheen om hem uit de planning te halen</span></td></tr>');
       const targets = () => [...$('#view').querySelectorAll('tr[data-drag], tr.unplan')];
+      $('#view').addEventListener('dragstart', e => { if (document.body.classList.contains('dragmode') || e.target.closest?.('.dgrip')) e.preventDefault(); });
       $('#view').querySelectorAll('tr[data-drag]').forEach(row => {
         const grip = row.querySelector('.dgrip'); if (!grip) return;
         let timer = null, drag = false, y0 = 0, lastY = 0, scrollT = null;
@@ -698,7 +719,7 @@ const TABS = {
         const autoscroll = () => { clearInterval(scrollT); scrollT = setInterval(() => { if (!drag) return clearInterval(scrollT);
           const moved = Math.abs(lastY - y0) > 12; const v = !moved ? 0 : lastY < 50 ? -12 : lastY > innerHeight - 50 ? 12 : 0; if (v) { scrollBy(0, v); mark(lastY); } }, 30); };
         const mark = y => { targets().forEach(r => r.classList.remove('over')); const t = findT(y); if (t) t.classList.add('over'); };
-        const start = e => { y0 = lastY = e.clientY; const go = () => { drag = true; row.classList.add('dragging'); document.body.classList.add('dragmode'); autoscroll(); if (navigator.vibrate) navigator.vibrate(15); };
+        const start = e => { if (saving) return; y0 = lastY = e.clientY; const go = () => { drag = true; row.classList.add('dragging'); document.body.classList.add('dragmode'); autoscroll(); if (navigator.vibrate) navigator.vibrate(15); };
           if (e.pointerType === 'mouse') go(); else timer = setTimeout(go, 250); try { grip.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); };
         const move = e => { lastY = e.clientY; if (!drag) { if (Math.abs(e.clientY - y0) > 8) clearTimeout(timer); return; } e.preventDefault(); mark(e.clientY); };
         const cleanup = () => { clearTimeout(timer); clearInterval(scrollT); row.classList.remove('dragging'); document.body.classList.remove('dragmode'); };
@@ -706,14 +727,9 @@ const TABS = {
           targets().forEach(r => r.classList.remove('over')); cleanup(); if (!t) return;
           const id = +row.dataset.id;
           const plan = allV.filter(isPlanV).map(v => v.id).filter(x => x !== id);
-          let inPlan = !(t.classList.contains('unplan') || t.dataset.drag === 'unplan');
-          if (inPlan) { const ti = plan.indexOf(+t.dataset.id); const after = (lastY - t.getBoundingClientRect().top) > t.getBoundingClientRect().height / 2; plan.splice(ti < 0 ? plan.length : ti + (after ? 1 : 0), 0, id); }
-          const sy = scrollY;
-          const ups = plan.map((x, i) => sb.from('hub_videos').update({ volgorde: i + 1, ingepland: true }).eq('id', x));
-          if (!inPlan) ups.push(sb.from('hub_videos').update({ ingepland: false }).eq('id', id));
-          const res = await Promise.all(ups); const err = res.find(r => r.error);
-          toast(err ? 'Fout: ' + err.error.message : (inPlan ? 'Volgorde opgeslagen' : 'Uit de planning gehaald'));
-          await TABS.Planning(MODE); scrollTo(0, sy); };
+          const inPlan = !(t.classList.contains('unplan') || t.dataset.drag === 'unplan');
+          if (inPlan) { const ti = plan.indexOf(+t.dataset.id); const bx = t.getBoundingClientRect(); const after = (lastY - bx.top) > bx.height / 2; plan.splice(ti < 0 ? plan.length : ti + (after ? 1 : 0), 0, id); }
+          applyMove(id, plan, inPlan); };
         grip.addEventListener('pointerdown', start); grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
         grip.addEventListener('lostpointercapture', e => { if (drag) end(e); });
         grip.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });
