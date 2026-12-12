@@ -573,7 +573,7 @@ const TABS = {
     const ordNP = (a, b) => ((a.soort === 'song' ? 0 : 1) - (b.soort === 'song' ? 0 : 1)) || String(b.created_at || '').localeCompare(String(a.created_at || '')) || b.id - a.id; // niet ingepland: nieuwste song bovenaan
     const ord = (a, b) => (a.volgorde ?? 1e9) - (b.volgorde ?? 1e9) || String(a.datum).localeCompare(String(b.datum)) || a.id - b.id;
     { const lv = allV.filter(isLiveV), pl = allV.filter(isPlanV).sort(ord), np = allV.filter(v => !isLiveV(v) && !isPlanV(v)).sort(ordNP); allV.splice(0, allV.length, ...lv, ...pl, ...np); }
-    const dagNr = {}; allV.filter(isPlanV).forEach((v, i) => dagNr[v.id] = i + 1); planTxt = v => isLiveV(v) ? `Live sinds ${nlDatum(v.live_datum || v.datum)}` : isPlanV(v) ? `Dag ${dagNr[v.id]}` : 'Nog niet ingepland'; // dag 1..60 = volgorde van de ingeplande songs (live en sets tellen niet mee)
+    const dagNr = {}; allV.filter(isPlanV).forEach((v, i) => dagNr[v.id] = i + 1); planTxt = v => isLiveV(v) ? `Live sinds ${nlDatum(v.live_datum || v.datum)}` : isPlanV(v) ? `Dag ${dagNr[v.id]} · drop ${dropDag(dagNr[v.id])}` : 'Nog niet ingepland'; // dag 1..60 = volgorde van de ingeplande songs (live en sets tellen niet mee)
     const upl = {}; // uploadmoment per audiobestand = wanneer de song/set is toegevoegd
     { try { const { data: fl } = await sb.storage.from('hub-songs').list('', { limit: 1000 }); (fl || []).forEach(f => upl[f.name] = f.created_at); } catch (e) {} }
     const applyF = l => {
