@@ -377,6 +377,12 @@ const statusTag = (table, row) => {
   const ok = /klaar|ingepland|live|✅/i.test(row.status||'');
   return `<span class="pill ${ok?'ok':''}" title="Klik om de status te wijzigen" data-t="${table}" data-m="${esc(JSON.stringify({id:row.id}))}" data-f="status">${esc(row.status||'nog maken')}</span>`;
 };
+const shStatus = (table, row) => { // zelfde stijl als bij Video's: tekst, geen badge
+  const r = String(row.status || 'nog maken'); const t = r.replace(/[^\p{L}\p{N} ]/gu, '').trim();
+  const L = /live/i.test(r) ? 'Live' : /ingepland/i.test(t) ? 'Ingepland' : /controle/i.test(t) ? 'Ter controle' : /akkoord/i.test(t) ? 'Akkoord' : /afgekeurd/i.test(t) ? 'Afgekeurd' : /feedback/i.test(t) ? 'Feedback' : t.charAt(0).toUpperCase() + t.slice(1);
+  const gold = /^(Live|Ingepland)$/.test(L), white = /^(Akkoord|Klaar)$/.test(L);
+  return `<b class="stl ${gold || white ? '' : 'muted'}" style="cursor:pointer;${gold ? 'color:var(--sun)' : ''}" title="Klik om de status te wijzigen" data-t="${table}" data-m="${esc(JSON.stringify({id:row.id}))}" data-f="status">${esc(L)}</b>`;
+};
 const ICON = {
   YouTube: '<svg width="22" height="16" viewBox="0 0 22 16"><rect width="22" height="16" rx="4" fill="#FF0033"/><path d="M9 4.5v7l6-3.5z" fill="#fff"/></svg>',
   Spotify: '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#1ED760"/><path d="M4 6.2c2.8-.9 5.6-.6 8 .7M4.5 8.6c2.3-.7 4.6-.4 6.6.6M5 10.8c1.8-.5 3.5-.3 5 .5" stroke="#111" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg>',
@@ -651,19 +657,19 @@ const TABS = {
         <td class="c-end"></td>${moreCell('hub_videos', v, {kanaal: kanalen(v.soort).join(', '), lenLabel:'Lengte', len: v.lengte})}</tr>`; });
     const sRows = sep((sh||[]).map(x => ({ d: x.datum, x })), 5, ({ d, x }) =>
       `<tr data-id="${x.id}" class="${d===today?'today':''}"><td class="c-date ${d===today?'b':''}">${nlDatum(d)}${d===today?' (vandaag)':''}</td>
-        <td class="c-len">${esc(x.tijd)}</td>${kanaalCell('short')}<td class="c-video"><div class="vrow">${titleCell('hub_shorts', x)}</div></td><td class="c-status">${statusTag('hub_shorts', x)}</td>${moreCell('hub_shorts', x, {kanaal: kanalen('short').join(', '), lenLabel:'Tijd', len: x.tijd})}</tr>`);
+        <td class="c-len">${esc(x.tijd)}</td>${kanaalCell('short')}<td class="c-video"><div class="vrow">${titleCell('hub_shorts', x)}</div></td><td class="c-status">${shStatus('hub_shorts', x)}</td>${moreCell('hub_shorts', x, {kanaal: kanalen('short').join(', '), lenLabel:'Tijd', len: x.tijd})}</tr>`);
     const sCards = (sh||[]).map(x => { const d = x.datum, has = SV.has(x.id + '.mp4'), m = esc(JSON.stringify({id:x.id}));
       return `<div class="scard ${d===today?'today':''}" data-id="${x.id}"><div class="flip">
         <div class="sface fr"><div class="svid" ${has ? `data-vid="shorts/${x.id}.mp4"` : ''}>${has ? '<button class="splay" title="Afspelen">▶</button>' : '<div class="sph">Nog geen video</div>'}
           <span class="sdate">${nlDatum(d)} · ${esc(x.tijd||'')}</span></div>
           <div class="sinfo">${titleCell('hub_shorts', x)}</div>
-          <div class="sbar">${statusTag('hub_shorts', x)}<button class="sflip" title="Omdraaien: details">↻ Details</button></div></div>
+          <div class="sbar">${shStatus('hub_shorts', x)}<button class="sflip" title="Omdraaien: details">↻ Details</button></div></div>
         <div class="sface bk"><div style="font-weight:700;color:var(--sun)">${esc(x.titel||'')}</div>
           <div class="row"><span class="muted">Datum</span><span>${nlDatum(d)}${d===today?' (vandaag)':''}</span></div>
           <div class="row"><span class="muted">Tijd</span><span>${esc(x.tijd||'')}</span></div>
           <div class="row"><span class="muted">Kanalen</span><span class="icons kchan" data-id="${x.id}">${['YouTube','TikTok','Instagram','Facebook'].map(k => { const on = (x.kanalen ?? 'youtube,tiktok,instagram,facebook').split(',').includes(k.toLowerCase());
             return `<span title="${k} (klik om aan/uit te zetten)" class="ic kch ${on?'':'off'}" data-k="${k.toLowerCase()}">${ICON[k]}</span>`; }).join(' ')}</span></div>
-          <div class="row"><span class="muted">Status</span>${statusTag('hub_shorts', x)}</div>
+          <div class="row"><span class="muted">Status</span>${shStatus('hub_shorts', x)}</div>
           ${(x.kanalen ?? 'youtube').includes('youtube') ? `<div class="row"><span class="muted">YouTube-ID</span><span data-t="hub_shorts" data-m="${m}" data-f="youtube_id" data-ph="(plakken)" class="idtag">${esc(x.youtube_id||'')}</span></div>` : ''}
           <div class="row"><span class="muted">Omslag</span><span data-t="hub_shorts" data-m="${m}" data-f="omslag" data-ph="(welk beeld)" class="idtag">${esc(x.omslag||'')}</span></div>
           <div class="muted" style="margin-top:4px">Beschrijving <button class="sflip copyb" data-copy="${esc(x.beschrijving||'')}" title="Kopiëren">⧉ kopieer</button></div>
