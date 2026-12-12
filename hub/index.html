@@ -29,8 +29,9 @@
   tr.sep td { padding:0; height:6px; background:var(--bg); border:0; }
   .dgrip { cursor:grab; color:var(--dim); margin-right:8px; font-size:16px; user-select:none; touch-action:none; padding:4px 2px; }
   .dgrip:hover { color:var(--sun); }
-  tr.dragging { opacity:.85; background:#2a2520; position:relative; z-index:3; box-shadow:0 6px 18px #0008; }
-  tr.over td { box-shadow:inset 0 2px 0 var(--sun); }
+  tr.dragging td { background:#2a2520 !important; opacity:.7; }
+  tr.over td { box-shadow:inset 0 3px 0 var(--sun); }
+  body.dragmode, body.dragmode * { cursor:grabbing !important; user-select:none !important; }
   tr.unplan td { padding:14px 12px; color:var(--sun); font-weight:700; border-top:1px dashed var(--line); background:var(--bg); }
   tr.today td { background:#2a1f0d; }
   td.b { font-weight:700; }
@@ -669,26 +670,29 @@ const TABS = {
       const targets = () => [...$('#view').querySelectorAll('tr[data-drag], tr.unplan')];
       $('#view').querySelectorAll('tr[data-drag]').forEach(row => {
         const grip = row.querySelector('.dgrip'); if (!grip) return;
-        let timer = null, drag = false, y0 = 0;
-        const start = e => { y0 = e.clientY; const go = () => { drag = true; row.classList.add('dragging'); if (navigator.vibrate) navigator.vibrate(15); };
-          if (e.pointerType === 'mouse') go(); else timer = setTimeout(go, 250); grip.setPointerCapture(e.pointerId); e.preventDefault(); };
-        const move = e => { if (!drag) { if (Math.abs(e.clientY - y0) > 8) clearTimeout(timer); return; }
-          e.preventDefault(); row.style.transform = `translateY(${e.clientY - y0}px)`;
-          targets().forEach(r => r.classList.remove('over'));
-          const t = targets().find(r => r !== row && (() => { const b = r.getBoundingClientRect(); return e.clientY > b.top && e.clientY < b.bottom; })()); if (t) t.classList.add('over'); };
-        const end = async () => { clearTimeout(timer); if (!drag) return; drag = false; row.style.transform = ''; row.classList.remove('dragging');
-          const t = targets().find(r => r.classList.contains('over')); targets().forEach(r => r.classList.remove('over')); if (!t) return;
+        let timer = null, drag = false, y0 = 0, lastY = 0, scrollT = null;
+        const findT = y => targets().find(r => r !== row && (() => { const bx = r.getBoundingClientRect(); return y > bx.top && y < bx.bottom; })());
+        const autoscroll = () => { clearInterval(scrollT); scrollT = setInterval(() => { if (!drag) return clearInterval(scrollT);
+          const v = lastY < 90 ? -14 : lastY > innerHeight - 140 ? 14 : 0; if (v) { scrollBy(0, v); mark(lastY); } }, 30); };
+        const mark = y => { targets().forEach(r => r.classList.remove('over')); const t = findT(y); if (t) t.classList.add('over'); };
+        const start = e => { y0 = lastY = e.clientY; const go = () => { drag = true; row.classList.add('dragging'); document.body.classList.add('dragmode'); autoscroll(); if (navigator.vibrate) navigator.vibrate(15); };
+          if (e.pointerType === 'mouse') go(); else timer = setTimeout(go, 250); try { grip.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); };
+        const move = e => { lastY = e.clientY; if (!drag) { if (Math.abs(e.clientY - y0) > 8) clearTimeout(timer); return; } e.preventDefault(); mark(e.clientY); };
+        const cleanup = () => { clearTimeout(timer); clearInterval(scrollT); row.classList.remove('dragging'); document.body.classList.remove('dragmode'); };
+        const end = async e => { const wasDrag = drag; drag = false; const t = wasDrag ? (targets().find(r => r.classList.contains('over')) || null) : null;
+          targets().forEach(r => r.classList.remove('over')); cleanup(); if (!t) return;
           const id = +row.dataset.id;
           const plan = allV.filter(isPlanV).map(v => v.id).filter(x => x !== id);
-          let inPlan = true;
-          if (t.classList.contains('unplan') || t.dataset.drag === 'unplan') inPlan = false;
-          else { const ti = plan.indexOf(+t.dataset.id); const down = row.getBoundingClientRect().top > t.getBoundingClientRect().top ? 0 : 1; plan.splice(ti < 0 ? plan.length : ti + down, 0, id); }
+          let inPlan = !(t.classList.contains('unplan') || t.dataset.drag === 'unplan');
+          if (inPlan) { const ti = plan.indexOf(+t.dataset.id); const after = (lastY - t.getBoundingClientRect().top) > t.getBoundingClientRect().height / 2; plan.splice(ti < 0 ? plan.length : ti + (after ? 1 : 0), 0, id); }
+          const sy = scrollY;
           const ups = plan.map((x, i) => sb.from('hub_videos').update({ volgorde: i + 1, ingepland: true }).eq('id', x));
           if (!inPlan) ups.push(sb.from('hub_videos').update({ ingepland: false }).eq('id', id));
           const res = await Promise.all(ups); const err = res.find(r => r.error);
           toast(err ? 'Fout: ' + err.error.message : (inPlan ? 'Volgorde opgeslagen' : 'Uit de planning gehaald'));
-          TABS.Planning(MODE); };
+          await TABS.Planning(MODE); scrollTo(0, sy); };
         grip.addEventListener('pointerdown', start); grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+        grip.addEventListener('lostpointercapture', e => { if (drag) end(e); });
         grip.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });
       });
     }
