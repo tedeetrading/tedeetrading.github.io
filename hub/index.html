@@ -27,6 +27,17 @@
   th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
   th { color:var(--dim); font-weight:500; font-size:13px; }
   tr.sep td { padding:0; height:6px; background:var(--bg); border:0; }
+  .vthumb { background:none; border:0; padding:0; margin-right:10px; cursor:zoom-in; vertical-align:middle; }
+  .vthumb img { width:72px; height:40px; object-fit:cover; border-radius:6px; display:block; background:#222; border:1px solid var(--line); }
+  .vthumb:hover img { border-color:var(--sun); }
+  .detailov { position:fixed; inset:0; background:#000c; z-index:200; display:flex; align-items:center; justify-content:center; padding:20px; overflow:auto; }
+  .detailbox { position:relative; background:var(--card); border:1px solid var(--line); border-radius:14px; max-width:980px; width:100%; max-height:94vh; overflow:auto; }
+  .detailbox .dimg img { width:100%; display:block; border-radius:14px 14px 0 0; aspect-ratio:16/9; object-fit:cover; background:#111; }
+  .detailbox .dmeta { padding:16px 20px 20px; }
+  .dlabel { font-size:12px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; margin:10px 0 4px; }
+  .dtitle { font-size:18px; font-weight:700; }
+  .ddesc { white-space:pre-wrap; font:inherit; font-size:14px; line-height:1.5; margin:0; color:var(--txt); }
+  .detailbox .bigclose { position:absolute; top:10px; right:10px; z-index:2; }
   .dagbtn { background:none; border:0; color:inherit; font:inherit; padding:2px 4px; border-radius:6px; cursor:pointer; } .dagbtn:hover { background:#2a2520; color:var(--sun); }
   .daginp { width:64px; background:var(--card); color:var(--txt); border:1px solid var(--sun); border-radius:6px; padding:3px 6px; font:inherit; }
   .dgrip { cursor:grab; color:var(--dim); margin-right:8px; font-size:16px; user-select:none; touch-action:none; padding:4px 2px; }
@@ -305,7 +316,8 @@ const yt = id => id ? `https://studio.youtube.com/video/${id}/edit` : null;
 const badge = st => { const ok = /klaar|ingepland|live|✅/i.test(st||''); return `<span class="pill" style="${ok?'color:#111;background:var(--sun);border-color:var(--sun)':''}">${esc(st||'nog maken')}</span>`; };
 const titleCell = (table, row, field='titel') => {
   const m = esc(JSON.stringify({id:row.id}));
-  const t = `<span class="ttl">${row.youtube_id ? `<a href="${yt(row.youtube_id)}" target="_blank" rel="noopener">${esc(row[field])} ↗</a>` : esc(row[field])}</span>`;
+  const th = row.thumb ? `<button class="vthumb" data-thumb="${row.id}" title="Klik: thumbnail groot + titel en beschrijving"><img data-src="${esc(row.thumb)}" alt=""></button>` : '';
+  const t = th + `<span class="ttl">${row.youtube_id ? `<a href="${yt(row.youtube_id)}" target="_blank" rel="noopener">${esc(row[field])} ↗</a>` : esc(row[field])}</span>`;
   return `${t} <span class="idtag" title="YouTube-ID (klik om te plakken)" data-t="${table}" data-m="${m}" data-f="youtube_id" data-ph="+ID">${esc(row.youtube_id||'')}</span>`;
 };
 const statusTag = (table, row) => {
@@ -320,7 +332,7 @@ const ICON = {
   DistroKid: '<img src="distrokid.png" width="16" height="16" alt="DistroKid" style="border-radius:50%;display:block">',
   Facebook: '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#1877F2"/><path d="M8.9 13V8.6h1.5l.2-1.7H8.9V5.8c0-.5.2-.8.8-.8h.9V3.5c-.2 0-.7-.1-1.3-.1-1.3 0-2.2.8-2.2 2.2v1.3H5.6v1.7h1.5V13z" fill="#fff"/></svg>',
 };
-const kanalen = (soort) => soort === 'song' ? ['YouTube','Spotify','DistroKid'] : soort === 'short' ? ['YouTube','TikTok','Instagram','Facebook'] : ['YouTube'];
+const kanalen = (soort) => soort === 'song' ? ['YouTube'] : soort === 'short' ? ['YouTube','TikTok','Instagram','Facebook'] : ['YouTube'];
 const kanaalCell = soort => `<td class="kanaal c-kanaal"><span class="icons">${kanalen(soort).map(k => `<span title="${k}" class="ic">${ICON[k]}</span>`).join('')}</span></td>`;
 const kanaalCellL = lst => `<td class="kanaal c-kanaal"><span class="icons">${String(lst).split(',').map(k => k.trim()).filter(k => ICON[k]).map(k => `<span title="${k}" class="ic">${ICON[k]}</span>`).join('')}</span></td>`;
 const moreCell = (table, row, extra) => {
@@ -381,6 +393,24 @@ async function signed(path) {
   const { data, error } = await sb.storage.from('hub-songs').createSignedUrl(path, 3600);
   if (error) throw error;
   urlCache.set(path, { url: data.signedUrl, until: Date.now() + 50 * 60 * 1000 }); return data.signedUrl;
+}
+function detailView(v) {
+  const ov = document.createElement('div'); ov.className = 'detailov';
+  ov.innerHTML = `<div class="detailbox"><button class="bigclose" title="Sluiten (Esc)">✕</button>
+    <div class="dimg"><img alt="Thumbnail"></div>
+    <div class="dmeta"><div class="dlabel">Titel op YouTube</div><div class="dtitle">${esc(v.yt_titel || v.titel)}</div>
+      ${v.yt_beschrijving ? `<div class="dlabel">Beschrijving</div><pre class="ddesc">${esc(v.yt_beschrijving)}</pre>` : '<p class="muted">Nog geen beschrijving.</p>'}
+      ${v.youtube_id ? `<p><a href="https://studio.youtube.com/video/${esc(v.youtube_id)}/edit" target="_blank" rel="noopener">Openen in YouTube Studio ↗</a></p>` : ''}</div></div>`;
+  const close = () => { ov.remove(); document.removeEventListener('keydown', key); };
+  const key = e => { if (e.key === 'Escape') close(); };
+  ov.onclick = e => { if (e.target === ov || e.target.classList.contains('bigclose')) close(); };
+  document.addEventListener('keydown', key); document.body.appendChild(ov);
+  signed(v.thumb).then(u => ov.querySelector('.dimg img').src = u).catch(() => {});
+}
+function thumbHandlers(root, rows) {
+  const byId = Object.fromEntries((rows || []).map(r => [r.id, r]));
+  root.querySelectorAll('.vthumb img[data-src]').forEach(img => signed(img.dataset.src).then(u => img.src = u).catch(() => {}));
+  root.querySelectorAll('.vthumb').forEach(b => b.onclick = e => { e.stopPropagation(); const v = byId[+b.dataset.thumb]; if (v) detailView(v); });
 }
 function prefetchNext() { if (queue[0]) signed(queue[0].audio).catch(() => {}); }
 function mediaSession() {
@@ -527,8 +557,9 @@ const TABS = {
     const allV = vids || [];
     const isLiveV = v => /live/i.test(v.status || '');
     const isPlanV = v => !isLiveV(v) && (v.ingepland ?? (v.soort === 'song')); // sets/uurmixen nog niet ingepland (Berend 12-12); slepen bepaalt ingepland + volgorde
+    const ordNP = (a, b) => ((a.soort === 'song' ? 0 : 1) - (b.soort === 'song' ? 0 : 1)) || String(b.created_at || '').localeCompare(String(a.created_at || '')) || b.id - a.id; // niet ingepland: nieuwste song bovenaan
     const ord = (a, b) => (a.volgorde ?? 1e9) - (b.volgorde ?? 1e9) || String(a.datum).localeCompare(String(b.datum)) || a.id - b.id;
-    { const lv = allV.filter(isLiveV), pl = allV.filter(isPlanV).sort(ord), np = allV.filter(v => !isLiveV(v) && !isPlanV(v)).sort(ord); allV.splice(0, allV.length, ...lv, ...pl, ...np); }
+    { const lv = allV.filter(isLiveV), pl = allV.filter(isPlanV).sort(ord), np = allV.filter(v => !isLiveV(v) && !isPlanV(v)).sort(ordNP); allV.splice(0, allV.length, ...lv, ...pl, ...np); }
     const dagNr = {}; allV.filter(isPlanV).forEach((v, i) => dagNr[v.id] = i + 1); // dag 1..60 = volgorde van de ingeplande songs (live en sets tellen niet mee)
     const upl = {}; // uploadmoment per audiobestand = wanneer de song/set is toegevoegd
     { try { const { data: fl } = await sb.storage.from('hub-songs').list('', { limit: 1000 }); (fl || []).forEach(f => upl[f.name] = f.created_at); } catch (e) {} }
@@ -666,9 +697,9 @@ const TABS = {
       v.addEventListener('fullscreenchange', () => { v.style.objectFit = 'contain'; v.style.background = '#000'; });
       v.play().catch(() => {});
     });
-    editable($('#view')); songHandlers($('#view')); nicheHandlers($('#view')); heartHandlers($('#view'));
+    editable($('#view')); songHandlers($('#view')); nicheHandlers($('#view')); heartHandlers($('#view')); thumbHandlers($('#view'), allV);
     let saving = false;
-    const resort = () => { const lv = allV.filter(isLiveV), pl = allV.filter(isPlanV).sort(ord), np = allV.filter(v => !isLiveV(v) && !isPlanV(v)).sort(ord); allV.splice(0, allV.length, ...lv, ...pl, ...np); };
+    const resort = () => { const lv = allV.filter(isLiveV), pl = allV.filter(isPlanV).sort(ord), np = allV.filter(v => !isLiveV(v) && !isPlanV(v)).sort(ordNP); allV.splice(0, allV.length, ...lv, ...pl, ...np); };
     // Snel verplaatsen: direct in beeld, daarna alleen gewijzigde regels opslaan (geen herladen → loopt niet vast)
     const applyMove = async (id, plan, inPlan) => {
       const view = $('#view'), byId = Object.fromEntries(allV.map(v => [v.id, v]));
