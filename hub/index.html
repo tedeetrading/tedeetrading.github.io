@@ -27,11 +27,12 @@
   th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
   th { color:var(--dim); font-weight:500; font-size:13px; }
   tr.sep td { padding:0; height:6px; background:var(--bg); border:0; }
-  .vthumb { background:none; border:0; padding:0; margin-right:10px; cursor:zoom-in; vertical-align:middle; }
-  .vthumb img { width:128px; height:72px; object-fit:cover; border-radius:6px; display:block; background:#222; border:1px solid var(--line); }
-  td.c-video:has(.vthumb) { padding-top:6px; padding-bottom:6px; }
-  @media (max-width:700px){ .vthumb img { width:96px; height:54px; } }
-  .vthumb:hover img { border-color:var(--sun); }
+  td.c-thumb, th.c-thumb { width:160px; padding:0 !important; }
+  td.c-thumb { vertical-align:middle; line-height:0; }
+  .vthumb { background:none; border:0; padding:0; margin:0; cursor:zoom-in; display:block; }
+  .vthumb.ph { width:160px; height:90px; background:#1a1714; cursor:default; }
+  .vthumb img { width:160px; height:90px; object-fit:cover; display:block; background:#222; }
+  .vthumb:hover img { filter:brightness(1.15); }
   .detailov { position:fixed; inset:0; background:#000c; z-index:200; display:flex; align-items:center; justify-content:center; padding:20px; overflow:auto; }
   .detailbox { position:relative; background:var(--card); border:1px solid var(--line); border-radius:14px; max-width:980px; width:100%; max-height:94vh; overflow:auto; }
   .detailbox .dimg img { width:100%; display:block; border-radius:14px 14px 0 0; aspect-ratio:16/9; object-fit:cover; background:#111; }
@@ -137,10 +138,13 @@
     tr.open .c-more { display:block; grid-area:more; }
     tr:not(.sep):not(.open)::after { content:''; }
     tr.sep { height:10px; }
-    tr:not(.sep) { display:grid; grid-template-columns:auto 1fr auto; grid-template-areas:"date date status" "title title heart" "niche niche niche" "kanaal len ctl" "more more more"; cursor:pointer; align-items:center;
+    tr:not(.sep) { display:grid; grid-template-columns:auto 1fr auto; grid-template-areas:"thumb thumb thumb" "date date status" "title title heart" "niche niche niche" "kanaal len ctl" "more more more"; cursor:pointer; align-items:center;
       gap:8px 10px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
     td { border:0; padding:0; }
     .c-date { grid-area:date; color:var(--dim); font-size:13px; }
+    td.c-thumb { grid-area:thumb; width:auto; margin:-14px -16px 0; border-radius:14px 14px 0 0; overflow:hidden; }
+    td.c-thumb:not(:has(img)) { display:none; }
+    .vthumb { width:100%; } .vthumb img { width:100%; height:auto; aspect-ratio:16/9; }
     .c-status { grid-area:status; justify-self:end; }
     .c-status .pill { display:block; width:76px; box-sizing:border-box; text-align:center; font-size:11.5px; padding:4px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .c-video { display:contents; } .vrow { display:contents; } .songctl.ph { display:none; }
@@ -320,9 +324,10 @@ const badge = st => { const ok = /klaar|ingepland|live|✅/i.test(st||''); retur
 const titleCell = (table, row, field='titel') => {
   const m = esc(JSON.stringify({id:row.id}));
   const th = row.thumb ? `<button class="vthumb" data-thumb="${row.id}" title="Klik: thumbnail groot + titel en beschrijving"><img data-src="${esc(row.thumb)}" alt=""></button>` : '';
-  const t = th + `<span class="ttl">${row.youtube_id ? `<a href="${yt(row.youtube_id)}" target="_blank" rel="noopener">${esc(row[field])} ↗</a>` : esc(row[field])}</span>`;
+  const t = `<span class="ttl">${row.youtube_id ? `<a href="${yt(row.youtube_id)}" target="_blank" rel="noopener">${esc(row[field])} ↗</a>` : esc(row[field])}</span>`;
   return `${t} <span class="idtag" title="YouTube-ID (klik om te plakken)" data-t="${table}" data-m="${m}" data-f="youtube_id" data-ph="+ID">${esc(row.youtube_id||'')}</span>`;
 };
+const thumbCell = row => `<td class="c-thumb">${row.thumb ? `<button class="vthumb" data-thumb="${row.id}" title="Klik: thumbnail groot + titel, beschrijving en inplanning"><img data-src="${esc(row.thumb)}" alt=""></button>` : '<span class="vthumb ph"></span>'}</td>`;
 const statusTag = (table, row) => {
   const ok = /klaar|ingepland|live|✅/i.test(row.status||'');
   return `<span class="pill ${ok?'ok':''}" title="Klik om de status te wijzigen" data-t="${table}" data-m="${esc(JSON.stringify({id:row.id}))}" data-f="status">${esc(row.status||'nog maken')}</span>`;
@@ -594,9 +599,9 @@ const TABS = {
         if (w === 9999 && prev !== 9999 && F !== 'nieuw') r += `<tr class="unplan" data-drop="unplan"><td colspan="${cols + 1}">Niet ingepland <span class="muted">· sleep een regel hierheen om hem uit de planning te halen</span></td></tr>`;
         else if (F !== 'nieuw' && prev && w !== prev) r += `<tr class="sep"><td colspan="${cols}"></td></tr>`; prev = w; r += render(x); }
       return r; };
-    const vRows = sep((vids||[]).map(v => ({ d: v.datum, v, wk: isLiveV(v) ? -1 : isPlanV(v) ? Math.floor((dagNr[v.id] - 1) / 7) : 9999 })), 6, ({ d, v }) => {
+    const vRows = sep((vids||[]).map(v => ({ d: v.datum, v, wk: isLiveV(v) ? -1 : isPlanV(v) ? Math.floor((dagNr[v.id] - 1) / 7) : 9999 })), 7, ({ d, v }) => {
       const m = esc(JSON.stringify({id:v.id})), big = v.soort !== 'song';
-      return `<tr data-id="${v.id}" ${isLiveV(v) ? '' : `data-drag="${isPlanV(v) ? 'plan' : 'unplan'}"`} class="${d===today?'today':''}"><td class="c-date">${isLiveV(v) ? '' : '<b class="dgrip" title="Vasthouden en slepen om de volgorde te wijzigen">≡</b>'}${isLiveV(v) ? `<b style="color:var(--sun)">Live</b> <span class="muted">${nlDatum(v.live_datum || v.datum)}</span>` : isPlanV(v) ? `<button class="dagbtn" data-dag="${v.id}" title="Klik: andere dag kiezen">Dag ${dagNr[v.id]}</button>` : `<button class="dagbtn muted" data-dag="${v.id}" title="Klik: inplannen op een dag">Dag –</button>`}${infoI(upl[v.audio] || v.created_at)}</td>${isLiveV(v) ? kanaalCellL(v.live_op || 'YouTube') : kanaalCell(v.soort)}
+      return `<tr data-id="${v.id}" ${isLiveV(v) ? '' : `data-drag="${isPlanV(v) ? 'plan' : 'unplan'}"`} class="${d===today?'today':''}">${thumbCell(v)}<td class="c-date">${isLiveV(v) ? '' : '<b class="dgrip" title="Vasthouden en slepen om de volgorde te wijzigen">≡</b>'}${isLiveV(v) ? `<b style="color:var(--sun)">Live</b> <span class="muted">${nlDatum(v.live_datum || v.datum)}</span>` : isPlanV(v) ? `<button class="dagbtn" data-dag="${v.id}" title="Klik: andere dag kiezen">Dag ${dagNr[v.id]}</button>` : `<button class="dagbtn muted" data-dag="${v.id}" title="Klik: inplannen op een dag">Dag –</button>`}${infoI(upl[v.audio] || v.created_at)}</td>${isLiveV(v) ? kanaalCellL(v.live_op || 'YouTube') : kanaalCell(v.soort)}
         <td class="c-video ${big?'b':''}"><div class="vrow">${titleCell('hub_videos', v)}${heartCtl(v)}${songCtl(v) || '<span class="songctl ph"></span>'}</div></td><td class="c-niche">${nicheCtl(v)}</td><td class="c-len">${esc(v.lengte)}</td>
         <td class="c-status">${statusTag('hub_videos', v)}</td>${moreCell('hub_videos', v, {kanaal: kanalen(v.soort).join(', '), lenLabel:'Lengte', len: v.lengte})}</tr>`; });
     const sRows = sep((sh||[]).map(x => ({ d: x.datum, x })), 5, ({ d, x }) =>
@@ -644,7 +649,7 @@ const TABS = {
     const note = '<p class="muted">Titel met ↗ = staat op YouTube: klik om hem in Studio te openen. Status wijzigen: klik op het label, typ, Enter. YouTube-ID plakken: via ⋯ achter de regel.</p>';
     $('#view').innerHTML = MODE === 'shorts'
       ? bar('Shorts') + kpiHtml + `<div class="sgrid">${sCards}</div>` + '<p class="muted">Klik op ▶ om een short te bekijken. ↻ Details draait de kaart om. Status, YouTube-ID en notitie: klik, typ, Enter.</p>'
-      : bar("Video's: dag 1–60") + kpiHtml + `<table><tr><th>Dag</th><th style="text-align:center">Kanaal</th><th>Video</th><th>Stijl</th><th>Lengte</th><th style="position:relative">Status<button class="shufbtn" id="shufBtn" title="Shuffle: alles in willekeurige volgorde afspelen"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.9 3.9-1.25-1.67L13.4 6H17V3zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-3.6L5.6 8H3V6zm0 10h2.6l2.15-2.87L9 14.8 7.4 18H3v-2z"/></svg></button></th></tr>${vRows}</table>` + note;
+      : bar("Video's: dag 1–60") + kpiHtml + `<table><tr><th class="c-thumb"></th><th>Dag</th><th style="text-align:center">Kanaal</th><th>Video</th><th>Stijl</th><th>Lengte</th><th style="position:relative">Status<button class="shufbtn" id="shufBtn" title="Shuffle: alles in willekeurige volgorde afspelen"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.9 3.9-1.25-1.67L13.4 6H17V3zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-3.6L5.6 8H3V6zm0 10h2.6l2.15-2.87L9 14.8 7.4 18H3v-2z"/></svg></button></th></tr>${vRows}</table>` + note;
     let selecting = false, sel = [];
     const tabel = MODE === 'shorts' ? 'hub_shorts' : 'hub_videos';
     const upd = () => { $('#swapBtn').textContent = `Omwisselen (${sel.length}/2)`; $('#swapBtn').disabled = sel.length !== 2; };
