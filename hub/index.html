@@ -669,7 +669,7 @@ const TABS = {
           <div class="row"><span class="muted">Status</span>${shStatus('hub_shorts', x)}</div>
           <div class="row"><span class="muted">Kanalen</span><span class="icons kchan" data-id="${x.id}" style="display:inline-flex;gap:6px">${['TikTok','YouTube','Facebook','Instagram'].map(k => { const on = (x.kanalen ?? 'youtube,tiktok,instagram,facebook').split(',').includes(k.toLowerCase());
             return `<span title="${k === 'YouTube' ? 'YouTube Shorts' : k} (klik om aan/uit te zetten)" class="ic kch ${on?'':'off'}" data-k="${k.toLowerCase()}">${ICON[k]}</span>`; }).join('')}</span></div>
-          <div class="row" style="margin-top:6px"><span class="muted">Beschrijving</span><button class="sflip copyb" data-copy="${esc(x.beschrijving||'')}" title="Kopiëren">⧉ kopieer</button></div>
+          <div class="muted" style="margin-top:6px">Beschrijving</div>
           <div data-t="hub_shorts" data-m="${m}" data-f="beschrijving" data-multi="1" data-ph="(caption + link + hashtags)" class="idtag desc">${esc(x.beschrijving||'')}</div>
           ${(x.kanalen ?? 'youtube').includes('youtube') ? (x.youtube_id ? `<div class="morebtns"><a class="btn ghost" href="https://youtube.com/shorts/${x.youtube_id}" target="_blank" rel="noopener">Bekijk op YouTube</a></div>` : `<div class="row"><span class="muted">YouTube-ID</span><span data-t="hub_shorts" data-m="${m}" data-f="youtube_id" data-ph="(plakken)" class="idtag">${esc(x.youtube_id||'')}</span></div>`) : ''}
           <div style="flex:1"></div><div class="sbar" style="padding:0">${has ? '<span></span>' : '<span class="muted">Nog geen video</span>'}<button class="sflip">↻ Terug</button></div></div>
