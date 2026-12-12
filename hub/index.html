@@ -43,7 +43,13 @@
   .dplan { font-size:16px; font-weight:700; color:var(--sun); margin-bottom:6px; }
   .ddesc { white-space:pre-wrap; font:inherit; font-size:14px; line-height:1.5; margin:0; color:var(--txt); }
   .detailbox .bigclose { position:absolute; top:10px; right:10px; z-index:2; }
-  td.c-drop { white-space:nowrap; color:var(--txt); }
+  td.c-drop { white-space:nowrap; color:var(--txt); text-align:center; }
+  @media (min-width:701px){
+    tr:has(> td.c-thumb) > td.c-date { position:relative; text-align:center; padding-left:34px; padding-right:12px; white-space:nowrap; }
+    tr:has(> td.c-thumb) > td.c-date .dgrip { position:absolute; left:12px; top:50%; transform:translateY(-50%); margin:0; }
+    tr:has(> th.c-thumb) > th:nth-child(2), tr:has(> th.c-thumb) > th:nth-child(3) { text-align:center; }
+    tr:has(> th.c-thumb) > th:nth-child(2) { padding-left:34px; }
+  }
   .dagbtn { background:none; border:0; color:inherit; font:inherit; padding:2px 4px; border-radius:6px; cursor:pointer; } .dagbtn:hover { background:#2a2520; color:var(--sun); }
   .daginp { width:64px; background:var(--card); color:var(--txt); border:1px solid var(--sun); border-radius:6px; padding:3px 6px; font:inherit; }
   .dgrip { cursor:grab; color:var(--dim); margin-right:8px; font-size:16px; user-select:none; touch-action:none; padding:4px 2px; }
