@@ -332,6 +332,8 @@
   .sv-nav button:disabled { opacity:.25; cursor:default; }
   .sv-cap { position:fixed; top:18px; left:50%; transform:translateX(-50%); color:#fff; font-weight:600; text-align:center; font-size:15px; }
   .sv-cap .muted { display:block; font-weight:400; font-size:12px; }
+  .sv-pause { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:84px; height:84px; border-radius:50%; background:rgba(0,0,0,.55); color:#fff; font-size:38px; display:flex; align-items:center; justify-content:center; pointer-events:none; opacity:0; transition:opacity .15s; }
+  .sv-pause.on { opacity:1; }
 </style>
 </head>
 <body>
@@ -462,11 +464,22 @@ const songCtl = v => v.audio ? `<span class="songctl"><button class="playbtn" da
 const player = document.getElementById('aud'); let cur = null; const queue = []; const hist = [];
 const fmt = t => isFinite(t) ? `${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}` : '0:00';
 const urlCache = new Map();  // signed URLs vooraf ophalen, zodat de volgende song ook met scherm uit meteen start
+try { const st = JSON.parse(localStorage.getItem('hubUrls') || '{}'); Object.entries(st).forEach(([k, v]) => { if (v.until > Date.now()) urlCache.set(k, v); }); } catch (e) {}
+let urlSaveT = 0; const urlSave = () => { clearTimeout(urlSaveT); urlSaveT = setTimeout(() => { try { localStorage.setItem('hubUrls', JSON.stringify(Object.fromEntries([...urlCache].filter(([k, v]) => v.until > Date.now())))); } catch (e) {} }, 500); };
+// Veel paden in één keer ondertekenen (één verzoek i.p.v. tientallen).
+async function signedMany(paths) {
+  const need = [...new Set(paths)].filter(p => !(urlCache.get(p)?.until > Date.now()));
+  for (let i = 0; i < need.length; i += 100) {
+    const { data } = await sb.storage.from('hub-songs').createSignedUrls(need.slice(i, i + 100), 3600);
+    (data || []).forEach(d => { if (d.signedUrl && !d.error) urlCache.set(d.path, { url: d.signedUrl, until: Date.now() + 50 * 60 * 1000 }); });
+  }
+  urlSave(); return Object.fromEntries(paths.map(p => [p, urlCache.get(p)?.url]));
+}
 async function signed(path) {
   const c = urlCache.get(path); if (c && c.until > Date.now()) return c.url;
   const { data, error } = await sb.storage.from('hub-songs').createSignedUrl(path, 3600);
   if (error) throw error;
-  urlCache.set(path, { url: data.signedUrl, until: Date.now() + 50 * 60 * 1000 }); return data.signedUrl;
+  urlCache.set(path, { url: data.signedUrl, until: Date.now() + 50 * 60 * 1000 }); urlSave(); return data.signedUrl;
 }
 let planTxt = v => '';
 function detailView(v, list) {
@@ -625,15 +638,20 @@ function editable(el) {
 function shortView(list, i) {
   if (!player.paused) player.pause();
   const ov = document.createElement('div'); ov.className = 'bigview';
-  ov.innerHTML = `<div class="sv-cap"></div><div class="sv-wrap"><div class="bigphone"><video controls playsinline controlslist="nofullscreen"></video></div>
+  ov.innerHTML = `<div class="sv-cap"></div><div class="sv-wrap"><div class="bigphone" style="position:relative"><video playsinline controlslist="nofullscreen"></video><div class="sv-pause">▶</div></div>
     <div class="sv-nav"><button class="sv-up" title="Vorige (↑)">▲</button><button class="sv-down" title="Volgende (↓)">▼</button></div></div>
     <button class="bigclose" title="Sluiten (Esc)">✕</button>`;
   const v = ov.querySelector('video'), cap = ov.querySelector('.sv-cap'), up = ov.querySelector('.sv-up'), dn = ov.querySelector('.sv-down');
-  let busy = false;
+  let busy = false; const pz = ov.querySelector('.sv-pause');
+  v.controls = true;
+  // Klik op de video = pauze/afspelen (zoals TikTok/Shorts); de balk onderin blijft voor spoelen/volume.
+  v.addEventListener('click', e => { const r = v.getBoundingClientRect(); if (e.clientY > r.bottom - 56) return; e.preventDefault(); v.paused ? v.play().catch(() => {}) : v.pause(); });
+  v.addEventListener('pause', () => pz.classList.add('on')); v.addEventListener('play', () => pz.classList.remove('on'));
   const show = async n => { if (n < 0 || n >= list.length || busy) return; busy = true; i = n; const it = list[i];
     cap.innerHTML = `${esc(it.titel)}<span class="muted">${esc(it.sub)} · ${i + 1} / ${list.length}</span>`;
     up.disabled = i === 0; dn.disabled = i === list.length - 1;
     try { v.src = await signed(it.vid); v.play().catch(() => {}); } catch (er) { toast('Fout: ' + er.message); }
+    [list[i + 1], list[i - 1], list[i + 2]].forEach(x => x && signed(x.vid).then(u => { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = u; document.head.appendChild(l); }).catch(() => {}));
     busy = false; };
   const close = () => { v.pause(); ov.remove(); document.removeEventListener('keydown', key); };
   const key = e => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowDown') { e.preventDefault(); show(i + 1); } else if (e.key === 'ArrowUp') { e.preventDefault(); show(i - 1); } };
@@ -712,7 +730,7 @@ const TABS = {
     const shPlan = x => /live|ingepland/i.test(x.status || '');
     const sCard = x => { const d = x.datum, has = SV.has(x.id + '.mp4'), m = esc(JSON.stringify({id:x.id}));
       return `<div class="scard ${d===today?'today':''}" data-id="${x.id}"><div class="flip">
-        <div class="sface fr"><div class="svid" ${has ? `data-vid="shorts/${x.id}.mp4"` : ''}>${has ? '<button class="splay" title="Afspelen">▶</button>' : '<div class="sph">Nog geen video</div>'}
+        <div class="sface fr"><div class="svid" ${has ? `data-vid="shorts/${x.id}.mp4"${SV.has(x.id + '.jpg') ? ` data-poster="shorts/${x.id}.jpg"` : ''}` : ''}>${has ? '<button class="splay" title="Afspelen">▶</button>' : '<div class="sph">Nog geen video</div>'}
           <span class="sdate">${d ? nlDatum(d) + ' · ' + esc(x.tijd||'') : 'Nog geen datum'}</span></div>
           <div class="sinfo">${titleCell('hub_shorts', x)}</div>
           <div class="sbar"><span style="display:flex;align-items:center;gap:10px">${shStatus('hub_shorts', x)}<span class="icons" style="display:inline-flex;gap:4px">${['TikTok','YouTube','Facebook','Instagram'].filter(k => (x.kanalen ?? 'youtube,tiktok,instagram,facebook').split(',').includes(k.toLowerCase())).map(k => `<span title="${k === 'YouTube' ? 'YouTube Shorts' : k}" class="ic">${ICON[k]}</span>`).join('')}</span></span><button class="sflip" title="Omdraaien: details">↻ Details</button></div></div>
@@ -792,10 +810,19 @@ const TABS = {
       const box = ic.closest('.kchan'); const val = [...box.querySelectorAll('.kch:not(.off)')].map(x => x.dataset.k).join(',');
       const { error } = await sb.from('hub_shorts').update({ kanalen: val }).eq('id', +box.dataset.id); toast(error ? 'Fout: ' + error.message : 'Kanalen opgeslagen'); });
     // Voorbeeldbeeld (eerste frame), nooit automatisch afspelen; pas bij ▶ met geluid en bediening.
-    $('#view').querySelectorAll('.svid[data-vid]').forEach(async box => {
-      try { const url = await signed(box.dataset.vid);
-        const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', '');
-        v.src = url + '#t=0.5'; box.prepend(v); } catch (er) {} });
+    { const boxes = [...$('#view').querySelectorAll('.svid[data-vid]')];
+      // Posters (kleine jpg's): alles in één verzoek, browser laadt ze van boven naar beneden (lazy).
+      const withP = boxes.filter(b => b.dataset.poster);
+      if (withP.length) signedMany(withP.map(b => b.dataset.poster)).then(m => withP.forEach(b => {
+        const im = document.createElement('img'); im.loading = 'lazy'; im.decoding = 'async'; im.alt = '';
+        im.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover'; if (m[b.dataset.poster]) { im.src = m[b.dataset.poster]; b.prepend(im); } })).catch(() => {});
+      // Zonder poster: eerste frame pas laden als de kaart in beeld komt (van boven naar beneden).
+      const noP = boxes.filter(b => !b.dataset.poster);
+      if (noP.length) { const io = new IntersectionObserver(es => es.forEach(en => { if (!en.isIntersecting) return; io.unobserve(en.target); const box = en.target;
+          signed(box.dataset.vid).then(url => { const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.src = url + '#t=0.5'; box.prepend(v); }).catch(() => {}); }), { rootMargin: '400px 0px' });
+        noP.forEach(b => io.observe(b)); }
+      signedMany(boxes.map(b => b.dataset.vid)).catch(() => {}); // alvast klaarzetten voor afspelen
+    }
     { const cards = [...$('#view').querySelectorAll('.scard')].filter(c => c.querySelector('.svid[data-vid]'));
       const list = cards.map(c => ({ vid: c.querySelector('.svid').dataset.vid, titel: (c.querySelector('.sinfo')?.innerText || '').replace(/\+ID\s*$/, '').trim(), sub: c.querySelector('.sdate')?.textContent || '' }));
       cards.forEach((c, n) => c.querySelector('.splay').onclick = e => { e.stopPropagation(); shortView(list, n); }); }
