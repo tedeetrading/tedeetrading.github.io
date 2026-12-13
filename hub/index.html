@@ -1057,7 +1057,8 @@ const TABS = {
   },
   async Controle() {
     const [man0, { data: todo }, { data: shs }] = await Promise.all([
-      fetch('review/review.json?' + Date.now()).then(r => r.ok ? r.json() : []).catch(() => []),
+      sb.storage.from('hub-songs').list('shorts', { limit: 1000 }).then(({ data }) => (data || []).forEach(f => { VER['shorts/' + f.name] = f.updated_at || ''; })).catch(() => {}).then(() =>
+      fetch('review/review.json?' + Date.now()).then(r => r.ok ? r.json() : []).catch(() => [])),
       sb.from('hub_todo').select('*').like('taak', '🎬%').order('id'),
       sb.from('hub_shorts').select('*').order('datum').order('tijd')]);
     // Shorts uit de Hub: alles met status ter controle / feedback / akkoord / afgekeurd komt hier ook (één bron, altijd actueel)
