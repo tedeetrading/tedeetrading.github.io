@@ -318,6 +318,23 @@
   .sbar { display:flex; align-items:center; justify-content:space-between; padding:8px 12px 12px; gap:8px; }
   .sflip { background:none; border:1px solid var(--line); color:var(--txt); border-radius:999px; padding:4px 10px; cursor:pointer; font-size:13px; }
   .sface.bk .row { display:flex; gap:8px; } .sface.bk .row .muted { min-width:78px; }
+  /* Grafieken shorts (Berend 13-12) */
+  .gwrap { max-width:900px; margin:0 auto; }
+  .gkpi .kv.ok { background:none; color:#3ccf6e; } .gkpi .kv.no { background:none; color:#ff6b6b; }
+  .gkpi .gd { font-size:12px; color:var(--dim); margin-top:2px; } .gkpi .gd b { font-weight:700; } .gkpi .gd b.ok { color:#3ccf6e; } .gkpi .gd b.no { color:#ff6b6b; }
+  .gchart { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:12px; }
+  .gchart h3 { margin:0 0 10px; font-size:14px; color:var(--txt); font-weight:600; display:flex; justify-content:space-between; } .gchart h3 span { color:var(--dim); font-weight:400; }
+  .grow { display:grid; grid-template-columns:minmax(0,190px) 1fr 52px; gap:10px; align-items:center; margin:6px 0; font-size:13px; }
+  .grow .gn { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dim); }
+  .gtrack { position:relative; height:16px; background:#221e1a; border-radius:4px; }
+  .gtrack i { position:absolute; left:0; top:0; bottom:0; border-radius:0 4px 4px 0; background:var(--sun); min-width:2px; }
+  .gtrack .goal { position:absolute; top:-4px; bottom:-4px; width:0; border-left:2px dashed var(--txt); opacity:.7; }
+  .grow .gv { text-align:right; font-variant-numeric:tabular-nums; } .grow .gv.ok { color:#3ccf6e; } .grow .gv.no { color:#ff6b6b; }
+  .gtip { position:fixed; z-index:300; pointer-events:none; background:#000; border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:12px; white-space:pre; display:none; }
+  .fintab td.gok { color:#3ccf6e; } .fintab td.gno { color:#ff6b6b; }
+  .gnote { color:var(--dim); font-size:12px; margin:4px 0 14px; }
+  .gline { width:100%; height:auto; display:block; } .gline text { fill:var(--dim); font-size:11px; }
+  @media (max-width:700px){ .grow { grid-template-columns:minmax(0,110px) 1fr 44px; gap:8px; font-size:12px; } .gwrap .rvmode { overflow-x:auto; max-width:100%; } }
   .seg { display:inline-flex; gap:2px; flex-wrap:wrap; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:14px; margin:0 0 16px; }
   .seg button { background:none; border:0; color:var(--dim); padding:7px 14px; border-radius:10px; cursor:pointer; font-size:14px; font-weight:600; transition:background .15s,color .15s; }
   .seg button:hover { color:var(--txt); background:#1f1c19; }
@@ -674,10 +691,64 @@ function bigView(src) {
   document.addEventListener('keydown', key); document.body.appendChild(ov); v.play().catch(() => {});
 }
 
+// ---- Grafieken shorts (Berend 13-12): cijfers per kanaal tegen het doel ----
+const PLAT = { tiktok:'TikTok', meta:'Facebook + Instagram', instagram:'Instagram', facebook:'Facebook', youtube:'YouTube Shorts' };
+const pctB = r => r.gem_kijktijd_s != null && r.lengte_s ? r.gem_kijktijd_s / r.lengte_s * 100 : null;
+const fmtP = v => v == null ? '–' : (v < 10 ? v.toFixed(1) : Math.round(v)) + '%';
+const latest = stats => { const m = {}; stats.forEach(r => { const k = r.short_id + '|' + r.platform; if (!m[k] || r.datum > m[k].datum) m[k] = r; }); return Object.values(m); };
+const wavg = (rows, f) => { let s = 0, w = 0; rows.forEach(r => { const v = f(r); if (v != null && r.weergaven) { s += v * r.weergaven; w += r.weergaven; } }); return w ? s / w : null; };
+const METR = G => [['bek', 'Gem. % bekeken', pctB, G.bek], ['p3', '% na 3 seconden', r => r.pct_3s, G.p3], ['vol', '% helemaal bekeken', r => r.pct_voltooid, G.vol]];
+const okc = (v, g) => v == null ? '' : v >= g ? 'ok' : 'no';
+function gTip(root) { let tip = document.querySelector('.gtip'); if (!tip) { tip = document.createElement('div'); tip.className = 'gtip'; document.body.append(tip); }
+  root.querySelectorAll('[data-tip]').forEach(el => { el.onmousemove = e => { tip.textContent = el.dataset.tip; tip.style.display = 'block'; tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; }; el.onmouseleave = () => tip.style.display = 'none'; }); }
+function gBars(rows, f, g, name) {
+  const L = rows.filter(r => f(r) != null); if (!L.length) return '<p class="muted" style="margin:4px 0">Nog geen cijfers.</p>';
+  const mx = Math.max(100, ...L.map(f)); return L.map(r => { const v = f(r);
+    return `<div class="grow" data-tip="${esc(name(r))}\n${fmtP(v)} · doel ${g}%\n${r.weergaven ?? 0} weergaven"><span class="gn">${esc(name(r))}</span><span class="gtrack"><i style="width:${v / mx * 100}%"></i><span class="goal" style="left:${g / mx * 100}%"></span></span><span class="gv ${okc(v, g)}">${fmtP(v)}</span></div>`; }).join(''); }
+function gKpis(rows, G) { const k = (v, l, g) => `<div class="kpi gkpi"><div class="kv ${g == null ? '' : okc(v, g)}">${g == null ? v : fmtP(v)}</div><div class="kl">${l}</div>${g == null ? '' : `<div class="gd">doel ${g}% · <b class="${okc(v, g)}">${v == null ? 'nog geen cijfer' : v >= g ? '✓ gehaald' : '✗ niet gehaald'}</b></div>`}</div>`;
+  return `<div class="kpis fin">${k(rows.reduce((a, r) => a + (r.weergaven || 0), 0).toLocaleString('nl-NL'), 'Weergaven totaal')}${METR(G).map(([, l, f, g]) => k(wavg(rows, f), l, g)).join('')}</div>`; }
+function statsView(stats, shorts, G, plat) {
+  const byS = Object.fromEntries((shorts || []).map(x => [x.id, x])), last = latest(stats);
+  const plats = [...new Set(last.map(r => r.platform))], P = plat !== 'alles' && !plats.includes(plat) ? 'alles' : plat;
+  const rows = last.filter(r => P === 'alles' || r.platform === P).sort((a, b) => String(byS[a.short_id]?.datum).localeCompare(String(byS[b.short_id]?.datum)) || a.platform.localeCompare(b.platform));
+  const name = r => (byS[r.short_id]?.titel || 'Short ' + r.short_id) + (P === 'alles' ? ' · ' + PLAT[r.platform] : '');
+  const upd = stats.reduce((a, r) => r.created_at > a ? r.created_at : a, '');
+  const tabsP = [['alles', 'Alles'], ...plats.map(p => [p, PLAT[p] || p])].map(([k, l]) => `<button class="${k === P ? 'on' : ''}" data-gp="${k}">${l}</button>`).join('');
+  const tr = rows.map(r => `<tr><td>${esc(byS[r.short_id]?.titel || '')}</td><td>${PLAT[r.platform]}</td><td>${r.weergaven ?? '–'}</td><td>${r.gem_kijktijd_s != null ? String(r.gem_kijktijd_s).replace('.', ',') + ' s van ' + r.lengte_s + ' s' : '–'}</td>${METR(G).map(([, , f, g]) => `<td class="${okc(f(r), g) === 'ok' ? 'gok' : okc(f(r), g) === 'no' ? 'gno' : ''}">${fmtP(f(r))}</td>`).join('')}</tr>`).join('');
+  return `<div class="gwrap"><div class="rvmode">${tabsP}</div>
+    ${gKpis(rows, G)}
+    ${METR(G).map(([, l, f, g]) => `<div class="gchart"><h3>${l} per short <span>stippellijn = doel ${g}%</span></h3>${gBars(rows, f, g, name)}</div>`).join('')}
+    <table class="fintab"><tr><th>Short</th><th>Kanaal</th><th>Weergaven</th><th>Gem. kijktijd</th><th>% bekeken</th><th>% na 3 s</th><th>% helemaal</th></tr>${tr || '<tr><td colspan="7" class="muted">Nog geen cijfers.</td></tr>'}</table>
+    <p class="gnote">Bijgewerkt ${upd ? new Date(upd).toLocaleString('nl-NL', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '–'}. Facebook + Instagram geeft geen % helemaal bekeken.</p></div>`; }
+function gLine(rows) { // weergaven per meetdag, één lijn per kanaal
+  const ds = [...new Set(rows.map(r => r.datum))].sort(); if (ds.length < 2) return '';
+  const W = 600, H = 160, pl = 34, pr = 10, pt = 10, pb = 22, mx = Math.max(1, ...rows.map(r => r.weergaven || 0));
+  const x = d => pl + ds.indexOf(d) * (W - pl - pr) / (ds.length - 1), y = v => pt + (H - pt - pb) * (1 - v / mx);
+  const plats = [...new Set(rows.map(r => r.platform))], col = ['var(--sun)', 'var(--txt)', 'var(--dim)'];
+  return `<svg class="gline" viewBox="0 0 ${W} ${H}"><line x1="${pl}" x2="${W - pr}" y1="${y(0)}" y2="${y(0)}" stroke="#2a2622"/><text x="${pl - 6}" y="${y(mx) + 4}" text-anchor="end">${mx}</text><text x="${pl - 6}" y="${y(0) + 4}" text-anchor="end">0</text>
+    ${ds.map(d => `<text x="${x(d)}" y="${H - 6}" text-anchor="middle">${nlDatum(d)}</text>`).join('')}
+    ${plats.map((p, i) => { const L = rows.filter(r => r.platform === p).sort((a, b) => a.datum.localeCompare(b.datum)); return `<polyline fill="none" stroke="${col[i]}" stroke-width="2" points="${L.map(r => x(r.datum) + ',' + y(r.weergaven || 0)).join(' ')}"/>${L.map(r => `<circle cx="${x(r.datum)}" cy="${y(r.weergaven || 0)}" r="4" fill="${col[i]}" stroke="var(--card)" stroke-width="2" data-tip="${PLAT[p]} · ${nlDatum(r.datum)}\n${r.weergaven} weergaven"/>`).join('')}<text x="${x(L[L.length - 1].datum) - 4}" y="${y(L[L.length - 1].weergaven || 0) - 8}" text-anchor="end">${PLAT[p]}</text>`; }).join('')}</svg>`; }
+function shortStats(x, stats, G) {
+  const all = stats.filter(r => r.short_id === x.id), last = latest(all);
+  const ov = document.createElement('div'); ov.className = 'detailov';
+  ov.innerHTML = `<div class="detailbox" style="max-width:720px"><button class="btn ghost bigclose" title="Sluiten (Esc)">✕</button><div class="dmeta">
+    <div class="dtitle" style="color:var(--sun);padding-right:40px">${esc(x.titel || '')}</div><div class="muted" style="margin-bottom:12px">Grafieken · per kanaal tegen het doel</div>
+    ${last.length ? gKpis(last, G) + METR(G).map(([, l, f, g]) => `<div class="gchart"><h3>${l} <span>doel ${g}%</span></h3>${gBars(last, f, g, r => PLAT[r.platform])}</div>`).join('')
+      + (gLine(all) ? `<div class="gchart"><h3>Weergaven per dag</h3>${gLine(all)}</div>` : '') : '<p class="muted">Nog geen cijfers voor deze short.</p>'}</div></div>`;
+  const close = () => { ov.remove(); document.removeEventListener('keydown', esck); const t = document.querySelector('.gtip'); if (t) t.style.display = 'none'; };
+  const esck = e => { if (e.key === 'Escape') close(); };
+  ov.onclick = e => { if (e.target === ov) close(); }; ov.querySelector('.bigclose').onclick = close; document.addEventListener('keydown', esck);
+  document.body.append(ov); gTip(ov); }
+
 const TABS = {
   async Planning(MODE = 'planning') {
-    let [{ data: vids }, { data: sh }] = await Promise.all([
-      sb.from('hub_videos').select('*').order('datum').order('id'), sb.from('hub_shorts').select('*').order('datum').order('tijd')]);
+    let [{ data: vids }, { data: sh }, { data: stats }, { data: dinfo }] = await Promise.all([
+      sb.from('hub_videos').select('*').order('datum').order('id'), sb.from('hub_shorts').select('*').order('datum').order('tijd'),
+      MODE === 'shorts' ? sb.from('hub_shorts_stats').select('*').order('datum') : Promise.resolve({ data: [] }),
+      MODE === 'shorts' ? sb.from('hub_info').select('key,value').like('key', 'doel_%') : Promise.resolve({ data: [] })]);
+    stats = stats || []; const GI = Object.fromEntries((dinfo || []).map(r => [r.key, +r.value]));
+    const G = { bek: GI.doel_pct_bekeken ?? 70, p3: GI.doel_pct_3s ?? 65, vol: GI.doel_pct_voltooid ?? 40 };
+    let SVM = 'lijst'; try { SVM = localStorage.getItem('hubShView') || 'lijst'; } catch (e) {} let GP = 'alles'; try { GP = localStorage.getItem('hubShPlat') || 'alles'; } catch (e) {}
     // ---- filter (uitklapmenu) ----
     const FK = 'hubF_' + MODE; let F = 'alles'; try { F = localStorage.getItem(FK) || 'alles'; } catch (e) {} if (F === 'vanaf') F = 'alles'; if (MODE === 'shorts' && !['alles','plan','unplan','nodate'].includes(F)) F = 'alles';
     const isKl = st => /klaar|ingepland|live|✅/i.test(st||'');
@@ -734,7 +805,7 @@ const TABS = {
         <div class="sface fr"><div class="svid" ${has ? `data-vid="shorts/${x.id}.mp4"${SV.has(x.id + '.jpg') ? ` data-poster="shorts/${x.id}.jpg"` : ''}` : ''}>${has ? '<button class="splay" title="Afspelen">▶</button>' : '<div class="sph">Nog geen video</div>'}
           <span class="sdate">${d ? nlDatum(d) + ' · ' + esc(x.tijd||'') : 'Nog geen datum'}</span></div>
           <div class="sinfo">${titleCell('hub_shorts', x)}</div>
-          <div class="sbar"><span style="display:flex;align-items:center;gap:10px">${shStatus('hub_shorts', x)}<span class="icons" style="display:inline-flex;gap:4px">${['TikTok','YouTube','Facebook','Instagram'].filter(k => (x.kanalen ?? 'youtube,tiktok,instagram,facebook').split(',').includes(k.toLowerCase())).map(k => `<span title="${k === 'YouTube' ? 'YouTube Shorts' : k}" class="ic">${ICON[k]}</span>`).join('')}</span></span><button class="sflip" title="Omdraaien: details">↻ Details</button></div></div>
+          <div class="sbar"><span style="display:flex;align-items:center;gap:10px">${shStatus('hub_shorts', x)}<span class="icons" style="display:inline-flex;gap:4px">${['TikTok','YouTube','Facebook','Instagram'].filter(k => (x.kanalen ?? 'youtube,tiktok,instagram,facebook').split(',').includes(k.toLowerCase())).map(k => `<span title="${k === 'YouTube' ? 'YouTube Shorts' : k}" class="ic">${ICON[k]}</span>`).join('')}</span></span><span style="display:inline-flex;gap:6px">${stats.some(r => r.short_id === x.id) ? `<button class="sflip sgraf" data-gid="${x.id}" title="Grafieken van deze short">Grafieken</button>` : ''}<button class="sflip" title="Omdraaien: details">↻ Details</button></span></div></div>
         <div class="sface bk"><div style="font-weight:700;color:var(--sun)">${esc(x.titel||'')}</div>
           <div class="row"><span class="muted">Gepland</span><span>${d ? nlDatum(d) + (d===today?' (vandaag)':'') + ' · ' + esc(x.tijd||'') : 'Nog geen datum'}</span></div>
           <div class="row"><span class="muted">Status</span>${shStatus('hub_shorts', x)}</div>
@@ -747,7 +818,7 @@ const TABS = {
       </div></div>`; };
     const sCards = (sh||[]).filter(shPlan).map(sCard).join(''), sCardsU = (sh||[]).filter(x => !shPlan(x) && x.datum).map(sCard).join(''), sCardsN = (sh||[]).filter(x => !shPlan(x) && !x.datum).map(sCard).join('');
     const bar = title => `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-        <h2 style="margin:0">${title}</h2><span class="spacer"></span><div class="tbar">
+        <h2 style="margin:0">${title}</h2><span class="spacer"></span>${MODE === 'shorts' ? `<div class="rvmode" style="margin:0" id="shView"><button class="${SVM !== 'graf' ? 'on' : ''}" data-v="lijst">Lijst</button><button class="${SVM === 'graf' ? 'on' : ''}" data-v="graf">Grafieken</button></div>` : ''}<div class="tbar" ${MODE === 'shorts' && SVM === 'graf' ? 'hidden' : ''}>
         <button class="btn ghost" id="shiftMin">◀ 1 dag<span class="lg"> eerder</span></button>
         <button class="btn ghost" id="shiftPlus">1 dag<span class="lg"> later</span> ▶</button>
         <span style="position:relative"><button class="btn ghost" id="fBtn">${esc(fLabel)} ▾</button>${fMenu}</span>
@@ -769,8 +840,14 @@ const TABS = {
       : kpi(V, [['Sets', V.filter(v => v.soort !== 'song' && !/uurmix/i.test(v.titel))], ['Uurmixen', V.filter(v => /uurmix/i.test(v.titel))], ['Songs', V.filter(v => v.soort === 'song')]]);
     const note = '<p class="muted">Titel met ↗ = staat op YouTube: klik om hem in Studio te openen. Status wijzigen: klik op het label, typ, Enter. YouTube-ID plakken: via ⋯ achter de regel.</p>';
     $('#view').innerHTML = MODE === 'shorts'
-      ? bar('Shorts') + kpiHtml + `<div class="shead">Ingepland <span class="muted">· live of ingepland op de kanalen</span></div><div class="sgrid">${sCards || '<p class="muted">Nog niets ingepland.</p>'}</div><div class="shead">Niet ingepland <span class="muted">· nog niet op de kanalen gezet</span></div><div class="sgrid">${sCardsU}</div>` + (sCardsN ? `<div class="shead">Nog in te plannen <span class="muted">· nog geen datum, wacht op de drop van de video</span></div><div class="sgrid">${sCardsN}</div>` : '') + '<p class="muted">Klik op ▶ om een short te bekijken. ↻ Details draait de kaart om. Status, YouTube-ID en notitie: klik, typ, Enter.</p>'
+      ? SVM === 'graf' ? bar('Shorts') + statsView(stats, sh, G, GP) : bar('Shorts') + kpiHtml + `<div class="shead">Ingepland <span class="muted">· live of ingepland op de kanalen</span></div><div class="sgrid">${sCards || '<p class="muted">Nog niets ingepland.</p>'}</div><div class="shead">Niet ingepland <span class="muted">· nog niet op de kanalen gezet</span></div><div class="sgrid">${sCardsU}</div>` + (sCardsN ? `<div class="shead">Nog in te plannen <span class="muted">· nog geen datum, wacht op de drop van de video</span></div><div class="sgrid">${sCardsN}</div>` : '') + '<p class="muted">Klik op ▶ om een short te bekijken. ↻ Details draait de kaart om. Status, YouTube-ID en notitie: klik, typ, Enter.</p>'
       : bar("Video's: dag 1–60") + kpiHtml + `<table><tr><th class="c-thumb"></th><th>Status</th><th>Drop</th><th style="text-align:center">Kanaal</th><th>Video</th><th>Stijl</th><th>Lengte</th><th style="position:relative;width:60px"><button class="shufbtn" id="shufBtn" title="Shuffle: alles in willekeurige volgorde afspelen"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.9 3.9-1.25-1.67L13.4 6H17V3zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-3.6L5.6 8H3V6zm0 10h2.6l2.15-2.87L9 14.8 7.4 18H3v-2z"/></svg></button></th></tr>${vRows}</table>` + note;
+    if (MODE === 'shorts') {
+      $('#shView').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { try { localStorage.setItem('hubShView', b.dataset.v); } catch (e) {} TABS.Planning(MODE); });
+      $('#view').querySelectorAll('[data-gp]').forEach(b => b.onclick = () => { try { localStorage.setItem('hubShPlat', b.dataset.gp); } catch (e) {} TABS.Planning(MODE); });
+      $('#view').querySelectorAll('.sgraf').forEach(b => b.onclick = e => { e.stopPropagation(); const x = (sh || []).find(y => y.id === +b.dataset.gid); if (x) shortStats(x, stats, G); });
+      gTip($('#view'));
+      if (SVM === 'graf') return; }
     let selecting = false, sel = [];
     const tabel = MODE === 'shorts' ? 'hub_shorts' : 'hub_videos';
     const upd = () => { $('#swapBtn').textContent = `Omwisselen (${sel.length}/2)`; $('#swapBtn').disabled = sel.length !== 2; };
@@ -804,7 +881,7 @@ const TABS = {
     $('#fmenu').querySelectorAll('[data-fo]').forEach(b => b.onclick = () => { try { localStorage.setItem(FK, b.dataset.fo); } catch (e) {} show(); });
     $('#shiftMin').onclick = () => shift(-1);
     $('#shiftPlus').onclick = () => shift(1);
-    $('#view').querySelectorAll('.scard .sflip:not(.copyb)').forEach(b => b.onclick = e => { e.stopPropagation(); b.closest('.scard').classList.toggle('back'); });
+    $('#view').querySelectorAll('.scard .sflip:not(.copyb):not(.sgraf)').forEach(b => b.onclick = e => { e.stopPropagation(); b.closest('.scard').classList.toggle('back'); });
     $('#view').querySelectorAll('.copyb').forEach(b => b.onclick = e => { e.stopPropagation(); const t = b.closest('.sface').querySelector('.desc').innerText.trim();
       navigator.clipboard.writeText(t).then(() => toast('Beschrijving gekopieerd'), () => toast('Kopiëren lukte niet')); });
     $('#view').querySelectorAll('.kchan .kch').forEach(ic => ic.onclick = async e => { e.stopPropagation(); ic.classList.toggle('off');
