@@ -818,7 +818,7 @@ const TABS = {
       </div></div>`; };
     const sCards = (sh||[]).filter(shPlan).map(sCard).join(''), sCardsU = (sh||[]).filter(x => !shPlan(x) && x.datum).map(sCard).join(''), sCardsN = (sh||[]).filter(x => !shPlan(x) && !x.datum).map(sCard).join('');
     const bar = title => `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-        <h2 style="margin:0">${title}</h2><span class="spacer"></span>${MODE === 'shorts' ? `<div class="rvmode" style="margin:0" id="shView"><button class="${SVM !== 'graf' ? 'on' : ''}" data-v="lijst">Lijst</button><button class="${SVM === 'graf' ? 'on' : ''}" data-v="graf">Grafieken</button></div>` : ''}<div class="tbar" ${MODE === 'shorts' && SVM === 'graf' ? 'hidden' : ''}>
+        <h2 style="margin:0">${title}</h2><span class="spacer"></span>${MODE === 'shorts' ? `<div class="rvmode" style="margin:0" id="shView"><button class="${SVM !== 'graf' ? 'on' : ''}" data-v="lijst">Lijst</button><button class="${SVM === 'graf' ? 'on' : ''}" data-v="graf">Grafieken</button></div>` : ''}<div class="tbar" ${MODE === 'shorts' && SVM === 'graf' ? 'style="display:none"' : ''}>
         <button class="btn ghost" id="shiftMin">◀ 1 dag<span class="lg"> eerder</span></button>
         <button class="btn ghost" id="shiftPlus">1 dag<span class="lg"> later</span> ▶</button>
         <span style="position:relative"><button class="btn ghost" id="fBtn">${esc(fLabel)} ▾</button>${fMenu}</span>
