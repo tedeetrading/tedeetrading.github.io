@@ -496,23 +496,24 @@ const songCtl = v => v.audio ? `<span class="songctl"><button class="playbtn" da
 // Eén echt <audio>-element in de pagina: speelt door als het scherm uit gaat (Safari/Chrome op de telefoon).
 const player = document.getElementById('aud'); let cur = null; const queue = []; const hist = [];
 const fmt = t => isFinite(t) ? `${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}` : '0:00';
-const urlCache = new Map();  // signed URLs vooraf ophalen, zodat de volgende song ook met scherm uit meteen start
+const urlCache = new Map(); const VER = {};  // VER: pad → updated_at van het bestand; nieuw bestand = nieuwe URL (geen oude video uit cache)  // signed URLs vooraf ophalen, zodat de volgende song ook met scherm uit meteen start
 try { const st = JSON.parse(localStorage.getItem('hubUrls') || '{}'); Object.entries(st).forEach(([k, v]) => { if (v.until > Date.now()) urlCache.set(k, v); }); } catch (e) {}
 let urlSaveT = 0; const urlSave = () => { clearTimeout(urlSaveT); urlSaveT = setTimeout(() => { try { localStorage.setItem('hubUrls', JSON.stringify(Object.fromEntries([...urlCache].filter(([k, v]) => v.until > Date.now())))); } catch (e) {} }, 500); };
 // Veel paden in één keer ondertekenen (één verzoek i.p.v. tientallen).
 async function signedMany(paths) {
-  const need = [...new Set(paths)].filter(p => !(urlCache.get(p)?.until > Date.now()));
+  const ok = p => { const c = urlCache.get(p); return c && c.until > Date.now() && (c.ver || '') === (VER[p] || ''); };
+  const need = [...new Set(paths)].filter(p => !ok(p));
   for (let i = 0; i < need.length; i += 100) {
     const { data } = await sb.storage.from('hub-songs').createSignedUrls(need.slice(i, i + 100), 604800);
-    (data || []).forEach(d => { if (d.signedUrl && !d.error) urlCache.set(d.path, { url: d.signedUrl, until: Date.now() + 6.5 * 864e5 }); });
+    (data || []).forEach(d => { if (d.signedUrl && !d.error) urlCache.set(d.path, { url: d.signedUrl + (VER[d.path] ? '&v=' + encodeURIComponent(VER[d.path]) : ''), ver: VER[d.path] || '', until: Date.now() + 6.5 * 864e5 }); });
   }
   urlSave(); return Object.fromEntries(paths.map(p => [p, urlCache.get(p)?.url]));
 }
 async function signed(path) {
-  const c = urlCache.get(path); if (c && c.until > Date.now()) return c.url;
+  const c = urlCache.get(path); if (c && c.until > Date.now() && (c.ver || '') === (VER[path] || '')) return c.url;
   const { data, error } = await sb.storage.from('hub-songs').createSignedUrl(path, 604800);
   if (error) throw error;
-  urlCache.set(path, { url: data.signedUrl, until: Date.now() + 6.5 * 864e5 }); urlSave(); return data.signedUrl;
+  const u = data.signedUrl + (VER[path] ? '&v=' + encodeURIComponent(VER[path]) : ''); urlCache.set(path, { url: u, ver: VER[path] || '', until: Date.now() + 6.5 * 864e5 }); urlSave(); return u;
 }
 let planTxt = v => '';
 function detailView(v, list) {
@@ -808,7 +809,7 @@ const TABS = {
       if (F === 'soort:uurmix') return l.filter(x => /uurmix/i.test(x.titel || ''));
       return l; };
     vids = applyF(allV); sh = applyF(sh || []);
-    const SV = new Set(); if (MODE === 'shorts') { try { const { data: sf } = await sb.storage.from('hub-songs').list('shorts', { limit: 1000 }); (sf || []).forEach(f => SV.add(f.name)); } catch (e) {} }
+    const SV = new Set(); if (MODE === 'shorts') { try { const { data: sf } = await sb.storage.from('hub-songs').list('shorts', { limit: 1000 }); (sf || []).forEach(f => { SV.add(f.name); VER['shorts/' + f.name] = f.updated_at || ''; }); } catch (e) {} }
     const FL = MODE === 'shorts' ? { alles:'Alles', plan:'Ingepland', unplan:'Niet ingepland', nodate:'Nog in te plannen' } : { nieuw:'Laatst toegevoegd', alles:'Alles', klaar:'Klaar', open:'Nog maken' };
     const SL = { 'soort:song':'Songs', 'soort:set':'Sets', 'soort:uurmix':'Uurmixen' };
     const fLabel = F.startsWith('stijl:') ? F.slice(6) : (FL[F] || SL[F] || 'Op datum');
