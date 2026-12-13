@@ -503,16 +503,16 @@ let urlSaveT = 0; const urlSave = () => { clearTimeout(urlSaveT); urlSaveT = set
 async function signedMany(paths) {
   const need = [...new Set(paths)].filter(p => !(urlCache.get(p)?.until > Date.now()));
   for (let i = 0; i < need.length; i += 100) {
-    const { data } = await sb.storage.from('hub-songs').createSignedUrls(need.slice(i, i + 100), 3600);
-    (data || []).forEach(d => { if (d.signedUrl && !d.error) urlCache.set(d.path, { url: d.signedUrl, until: Date.now() + 50 * 60 * 1000 }); });
+    const { data } = await sb.storage.from('hub-songs').createSignedUrls(need.slice(i, i + 100), 604800);
+    (data || []).forEach(d => { if (d.signedUrl && !d.error) urlCache.set(d.path, { url: d.signedUrl, until: Date.now() + 6.5 * 864e5 }); });
   }
   urlSave(); return Object.fromEntries(paths.map(p => [p, urlCache.get(p)?.url]));
 }
 async function signed(path) {
   const c = urlCache.get(path); if (c && c.until > Date.now()) return c.url;
-  const { data, error } = await sb.storage.from('hub-songs').createSignedUrl(path, 3600);
+  const { data, error } = await sb.storage.from('hub-songs').createSignedUrl(path, 604800);
   if (error) throw error;
-  urlCache.set(path, { url: data.signedUrl, until: Date.now() + 50 * 60 * 1000 }); urlSave(); return data.signedUrl;
+  urlCache.set(path, { url: data.signedUrl, until: Date.now() + 6.5 * 864e5 }); urlSave(); return data.signedUrl;
 }
 let planTxt = v => '';
 function detailView(v, list) {
