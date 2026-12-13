@@ -319,6 +319,18 @@
   .sflip { background:none; border:1px solid var(--line); color:var(--txt); border-radius:999px; padding:4px 10px; cursor:pointer; font-size:13px; white-space:nowrap; }
   .sbar .sgraf { padding:4px 8px; }
   .sface.bk .row { display:flex; gap:8px; } .sface.bk .row .muted { min-width:78px; }
+  /* Per dag (Berend 13-12) */
+  .dwrap { max-width:900px; margin:0 auto; }
+  .dday { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 14px; margin-bottom:8px; }
+  .dday.today { border-color:var(--sun); }
+  .dday h3 { margin:0 0 6px; font-size:14px; font-weight:700; display:flex; justify-content:space-between; gap:10px; } .dday h3 span { color:var(--dim); font-weight:400; font-size:12px; }
+  .dit { display:grid; grid-template-columns:48px 112px 1fr auto; gap:10px; align-items:center; font-size:13px; padding:4px 0; border-top:1px solid var(--line); }
+  .dit:first-of-type { border-top:0; } .dit .dt { color:var(--dim); font-variant-numeric:tabular-nums; } .dit .dn { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dtype { font-size:11px; font-weight:700; border-radius:6px; padding:2px 7px; text-align:center; white-space:nowrap; }
+  .dtype.f { background:#2b2440; color:#b9a4ff; } .dtype.e { background:#1f3326; color:#7fe0a0; } .dtype.d { background:#3a2c12; color:var(--sun); }
+  .dit .dst { font-size:12px; color:var(--dim); white-space:nowrap; } .dit .dst.live { color:#3ccf6e; }
+  .dmiss { font-size:12px; color:#ff6b6b; padding:4px 0; border-top:1px solid var(--line); }
+  @media (max-width:640px) { .dit { grid-template-columns:42px 1fr auto; } .dit .dtype { grid-column:2; justify-self:start; } .dit .dn { grid-column:1 / -1; white-space:normal; } }
   /* Grafieken shorts (Berend 13-12) */
   .gwrap { max-width:900px; margin:0 auto; }
   .gkpi .kv.ok { background:none; color:#3ccf6e; } .gkpi .kv.no { background:none; color:#ff6b6b; }
@@ -707,6 +719,21 @@ function bigView(src) {
   document.addEventListener('keydown', key); document.body.appendChild(ov); v.play().catch(() => {});
 }
 
+// ---- Per dag (Berend 13-12): welke shorts er per dag online gaan ----
+function dagView(shorts) {
+  const typ = x => { const T = x.titel || ''; if (/^Day/.test(T)) return ['d', 'Day-serie']; if (/^Top 5|^Echt/.test(T)) return ['e', 'Echte mensen']; const n = +(T.match(/^Viraal (\d+)/) || [])[1]; return n && n < 65 ? ['f', 'Figuur'] : ['e', 'Echte mensen']; };
+  const today = new Date().toISOString().slice(0, 10);
+  const L = (shorts || []).filter(x => x.datum && x.datum >= today && x.datum < '2099-01-01' && (x.kanalen || '').includes('tiktok') && !/afgekeurd|feedback/i.test(x.status || ''));
+  const byD = {}; L.forEach(x => (byD[x.datum] ||= []).push(x));
+  const ds = Object.keys(byD).sort(); if (!ds.length) return '<p class="muted">Nog niets gepland.</p>';
+  const out = []; for (let d = new Date(ds[0] + 'T12:00:00Z'); d.toISOString().slice(0, 10) <= ds[ds.length - 1]; d = new Date(d.getTime() + 864e5)) {
+    const k = d.toISOString().slice(0, 10), it = (byD[k] || []).sort((a, b) => String(a.tijd).localeCompare(String(b.tijd)));
+    const has = c => it.some(x => typ(x)[0] === c);
+    const rows = it.map(x => { const [c, l] = typ(x), st = x.status || ''; return `<div class="dit"><span class="dt">${esc(String(x.tijd || '').slice(0, 5))}</span><span class="dtype ${c}">${l}</span><span class="dn">${esc(x.titel)}</span><span class="dst ${/live/i.test(st) ? 'live' : ''}">${esc(st.replace('🟢 ', ''))}</span></div>`; }).join('');
+    const miss = [!has('f') ? 'geen figuur' : '', !has('e') ? 'geen echte mensen' : ''].filter(Boolean);
+    out.push(`<div class="dday ${k === today ? 'today' : ''}"><h3>${nlDatum(k)}<span>${it.length} short${it.length === 1 ? '' : 's'}</span></h3>${rows}${miss.length ? `<div class="dmiss">Nog leeg: ${miss.join(' · ')}</div>` : ''}</div>`); }
+  return `<div class="dwrap">${out.join('')}</div>`;
+}
 // ---- Grafieken shorts (Berend 13-12): cijfers per kanaal tegen het doel ----
 const PLAT = { tiktok:'TikTok', meta:'Facebook + Instagram', instagram:'Instagram', facebook:'Facebook', youtube:'YouTube Shorts' };
 const pctB = r => r.gem_kijktijd_s != null && r.lengte_s ? r.gem_kijktijd_s / r.lengte_s * 100 : null;
@@ -850,7 +877,7 @@ const TABS = {
       </div></div>`; };
     const sCards = (sh||[]).filter(shPlan).map(sCard).join(''), sCardsU = (sh||[]).filter(x => !shPlan(x) && x.datum).map(sCard).join(''), sCardsN = (sh||[]).filter(x => !shPlan(x) && !x.datum).map(sCard).join('');
     const bar = title => `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-        <h2 style="margin:0">${title}</h2><span class="spacer"></span>${MODE === 'shorts' ? `<div class="rvmode" style="margin:0" id="shView"><button class="${SVM !== 'graf' ? 'on' : ''}" data-v="lijst">Lijst</button><button class="${SVM === 'graf' ? 'on' : ''}" data-v="graf">Grafieken</button></div>` : ''}<div class="tbar" ${MODE === 'shorts' && SVM === 'graf' ? 'style="display:none"' : ''}>
+        <h2 style="margin:0">${title}</h2><span class="spacer"></span>${MODE === 'shorts' ? `<div class="rvmode" style="margin:0" id="shView"><button class="${SVM !== 'graf' && SVM !== 'dag' ? 'on' : ''}" data-v="lijst">Lijst</button><button class="${SVM === 'dag' ? 'on' : ''}" data-v="dag">Per dag</button><button class="${SVM === 'graf' ? 'on' : ''}" data-v="graf">Grafieken</button></div>` : ''}<div class="tbar" ${MODE === 'shorts' && (SVM === 'graf' || SVM === 'dag') ? 'style="display:none"' : ''}>
         <button class="btn ghost" id="shiftMin">◀ 1 dag<span class="lg"> eerder</span></button>
         <button class="btn ghost" id="shiftPlus">1 dag<span class="lg"> later</span> ▶</button>
         <span style="position:relative"><button class="btn ghost" id="fBtn">${esc(fLabel)} ▾</button>${fMenu}</span>
@@ -872,7 +899,7 @@ const TABS = {
       : kpi(V, [['Sets', V.filter(v => v.soort !== 'song' && !/uurmix/i.test(v.titel))], ['Uurmixen', V.filter(v => /uurmix/i.test(v.titel))], ['Songs', V.filter(v => v.soort === 'song')]]);
     const note = '<p class="muted">Titel met ↗ = staat op YouTube: klik om hem in Studio te openen. Status wijzigen: klik op het label, typ, Enter. YouTube-ID plakken: via ⋯ achter de regel.</p>';
     $('#view').innerHTML = MODE === 'shorts'
-      ? SVM === 'graf' ? bar('Shorts') + statsView(stats, sh, G, GP) : bar('Shorts') + kpiHtml + `<div class="shead">Ingepland <span class="muted">· live of ingepland op de kanalen</span></div><div class="sgrid">${sCards || '<p class="muted">Nog niets ingepland.</p>'}</div><div class="shead">Niet ingepland <span class="muted">· nog niet op de kanalen gezet</span></div><div class="sgrid">${sCardsU}</div>` + (sCardsN ? `<div class="shead">Nog in te plannen <span class="muted">· nog geen datum, wacht op de drop van de video</span></div><div class="sgrid">${sCardsN}</div>` : '') + '<p class="muted">Klik op ▶ om een short te bekijken. ↻ Details draait de kaart om. Status, YouTube-ID en notitie: klik, typ, Enter.</p>'
+      ? SVM === 'graf' ? bar('Shorts') + statsView(stats, sh, G, GP) : SVM === 'dag' ? bar('Shorts') + dagView(sh) : bar('Shorts') + kpiHtml + `<div class="shead">Ingepland <span class="muted">· live of ingepland op de kanalen</span></div><div class="sgrid">${sCards || '<p class="muted">Nog niets ingepland.</p>'}</div><div class="shead">Niet ingepland <span class="muted">· nog niet op de kanalen gezet</span></div><div class="sgrid">${sCardsU}</div>` + (sCardsN ? `<div class="shead">Nog in te plannen <span class="muted">· nog geen datum, wacht op de drop van de video</span></div><div class="sgrid">${sCardsN}</div>` : '') + '<p class="muted">Klik op ▶ om een short te bekijken. ↻ Details draait de kaart om. Status, YouTube-ID en notitie: klik, typ, Enter.</p>'
       : bar("Video's: dag 1–60") + kpiHtml + `<table><tr><th class="c-thumb"></th><th>Status</th><th>Drop</th><th style="text-align:center">Kanaal</th><th>Video</th><th>Stijl</th><th>Lengte</th><th style="position:relative;width:60px"><button class="shufbtn" id="shufBtn" title="Shuffle: alles in willekeurige volgorde afspelen"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.9 3.9-1.25-1.67L13.4 6H17V3zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-3.6L5.6 8H3V6zm0 10h2.6l2.15-2.87L9 14.8 7.4 18H3v-2z"/></svg></button></th></tr>${vRows}</table>` + note;
     if (MODE === 'shorts') {
       $('#shView').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { try { localStorage.setItem('hubShView', b.dataset.v); } catch (e) {} TABS.Planning(MODE); });
