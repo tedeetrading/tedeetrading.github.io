@@ -333,6 +333,19 @@
   .grow .gv { text-align:right; font-variant-numeric:tabular-nums; } .grow .gv.ok { color:#3ccf6e; } .grow .gv.no { color:#ff6b6b; }
   .gtip { position:fixed; z-index:300; pointer-events:none; background:#000; border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:12px; white-space:pre; display:none; }
   .fintab td.gok { color:#3ccf6e; } .fintab td.gno { color:#ff6b6b; }
+  .g2top { background:var(--card); border:1px solid #ff6b6b; border-radius:12px; padding:14px 16px; margin:0 0 12px; display:flex; gap:14px; align-items:center; }
+  .g2top.ok { border-color:#3ccf6e; } .g2big { font-size:30px; font-weight:800; color:#ff6b6b; min-width:64px; } .g2top.ok .g2big { color:#3ccf6e; }
+  .g2d { color:var(--dim); font-size:13px; line-height:1.5; margin-top:2px; }
+  .g2row { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 16px; margin-bottom:10px; }
+  .g2h { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; } .g2q { font-weight:600; } .g2n { font-size:13px; color:var(--dim); }
+  .g2bar { position:relative; height:14px; background:#2a2622; border-radius:7px; margin:10px 0 6px; }
+  .g2bar i { position:absolute; left:0; top:0; bottom:0; border-radius:7px; background:#ff6b6b; min-width:3px; } .g2bar i.ok { background:#3ccf6e; }
+  .g2bar b { position:absolute; top:-5px; bottom:-5px; border-left:2px dashed var(--txt); }
+  .g2lg { display:flex; justify-content:space-between; gap:10px; font-size:12px; color:var(--dim); }
+  .gwrap .r { color:#ff6b6b; } .gwrap .ok, .detailbox .ok { color:#3ccf6e; } .gwrap .y, .detailbox .y { color:var(--sun); } .detailbox .r { color:#ff6b6b; }
+  .g2t { width:100%; border-collapse:collapse; background:none; border-radius:0; font-size:13px; margin-top:6px; }
+  .g2t th { color:var(--dim); font-weight:400; padding:7px 8px; } .g2t td { padding:8px; }
+  @media (max-width:700px){ .g2t th, .g2t td { padding:7px 4px; font-size:12px; } .g2big { font-size:24px; min-width:44px; } }
   .gnote { color:var(--dim); font-size:12px; margin:4px 0 14px; }
   .gline { width:100%; height:auto; display:block; } .gline text { fill:var(--dim); font-size:11px; }
   @media (max-width:700px){ .grow { grid-template-columns:minmax(0,110px) 1fr 44px; gap:8px; font-size:12px; } .gwrap .rvmode { overflow-x:auto; max-width:100%; } }
@@ -708,19 +721,35 @@ function gBars(rows, f, g, name) {
     return `<div class="grow" data-tip="${esc(name(r))}\n${fmtP(v)} · doel ${g}%\n${r.weergaven ?? 0} weergaven"><span class="gn">${esc(name(r))}</span><span class="gtrack"><i style="width:${v / mx * 100}%"></i><span class="goal" style="left:${g / mx * 100}%"></span></span><span class="gv ${okc(v, g)}">${fmtP(v)}</span></div>`; }).join(''); }
 function gKpis(rows, G) { const k = (v, l, g) => `<div class="kpi gkpi"><div class="kv ${g == null ? '' : okc(v, g)}">${g == null ? v : fmtP(v)}</div><div class="kl">${l}</div>${g == null ? '' : `<div class="gd">doel ${g}% · <b class="${okc(v, g)}">${v == null ? 'nog geen cijfer' : v >= g ? '✓ gehaald' : '✗ niet gehaald'}</b></div>`}</div>`;
   return `<div class="kpis fin">${k(rows.reduce((a, r) => a + (r.weergaven || 0), 0).toLocaleString('nl-NL'), 'Weergaven totaal')}${METR(G).map(([, l, f, g]) => k(wavg(rows, f), l, g)).join('')}</div>`; }
+function goalBlock(rows, G, vraag) { // Berend 13-12: vraag + antwoord, daaronder per eis "x van de 100" tegen het doel
+  const v3 = wavg(rows, r => r.pct_3s), vb = wavg(rows, pctB), vv = wavg(rows, r => r.pct_voltooid);
+  const L = wavg(rows, r => r.lengte_s), W = wavg(rows, r => r.gem_kijktijd_s);
+  const met = [v3 != null && v3 >= G.p3, vb != null && vb >= G.bek, vv != null && vv >= G.vol], allOk = met.every(Boolean);
+  const gaps = [v3 == null ? -1 : (G.p3 - v3) / G.p3, vb == null ? -1 : (G.bek - vb) / G.bek, vv == null ? -1 : (G.vol - vv) / G.vol], worst = gaps.indexOf(Math.max(...gaps));
+  const n = v => v == null ? '–' : Math.round(v);
+  const row = (i, q, val, need, bar, goal, txt) => `<div class="g2row"><div class="g2h"><span class="g2q">${i}. ${q}</span><span class="g2n">${val} · nodig: <span class="y">${need}</span></span></div>
+    <div class="g2bar"><i class="${met[i - 1] ? 'ok' : ''}" style="width:${Math.min(100, bar || 0)}%"></i><b style="left:${goal}%"></b></div><div class="g2lg"><span class="${met[i - 1] ? 'ok' : 'r'}">${txt}</span><span>┆ = doel</span></div></div>`;
+  return `<div class="g2top ${allOk ? 'ok' : ''}"><div class="g2big">${allOk ? 'Ja' : 'Nee'}</div><div><div class="g2q">${vraag}</div><div class="g2d">TikTok laat een short eerst aan ±300 mensen zien. Alleen als hij <b>alle 3</b> eisen hieronder haalt, krijgt hij meer kijkers.</div></div></div>`
+    + row(1, 'Blijven ze hangen na 3 seconden?', `<span class="${met[0] ? 'ok' : 'r'}">${n(v3)}</span> van de 100 kijkers`, G.p3, v3, G.p3,
+        v3 == null ? 'Nog geen cijfer' : met[0] ? '✓ Gehaald' : `✗ ${100 - n(v3)} van de 100 swipen meteen weg${worst === 0 ? ', hier zit het probleem' : ''}`)
+    + row(2, 'Hoeveel van de video kijken ze?', `gemiddeld <span class="${met[1] ? 'ok' : 'r'}">${n(vb)}%</span>`, G.bek + '%', vb, G.bek,
+        vb == null ? 'Nog geen cijfer' : met[1] ? '✓ Gehaald' : `✗ van ${n(L)} seconden kijken ze er ±${n(W)}${worst === 1 ? ', hier zit het probleem' : ''}`)
+    + row(3, 'Kijken ze hem helemaal af?', `<span class="${met[2] ? 'ok' : 'r'}">${n(vv)}</span> van de 100 kijkers`, G.vol, vv, G.vol,
+        vv == null ? 'Nog geen cijfer' : met[2] ? '✓ Gehaald' : `✗ ${vv < 10 ? 'bijna niemand haalt het einde' : 'nog ' + (G.vol - n(vv)) + ' van de 100 te gaan'}${worst === 2 ? ', hier zit het probleem' : ''}`); }
+function g2cell(v, g, pct) { if (v == null) return '<td class="muted">–</td>'; const ok = v >= g; return `<td class="${ok ? 'ok' : 'r'}">${ok ? '✓' : '✗'} ${Math.round(v)}${pct ? '%' : ''}</td>`; }
+function g2table(groups, G, first) { // groups: [[label, rows]]
+  return `<div class="g2row"><div class="g2q" style="margin-bottom:2px">${first}</div><table class="g2t"><tr><th>${first === 'Per short' ? 'Short' : 'Kanaal'}</th><th>Kijkers</th><th>1. Na 3 s</th><th>2. Bekeken</th><th>3. Helemaal</th></tr>
+    ${groups.map(([l, rs]) => `<tr><td>${esc(l)}</td><td>${rs.reduce((a, r) => a + (r.weergaven || 0), 0)}</td>${g2cell(wavg(rs, r => r.pct_3s), G.p3)}${g2cell(wavg(rs, pctB), G.bek, 1)}${g2cell(wavg(rs, r => r.pct_voltooid), G.vol)}</tr>`).join('')}</table></div>`; }
 function statsView(stats, shorts, G, plat) {
   const byS = Object.fromEntries((shorts || []).map(x => [x.id, x])), last = latest(stats);
   const plats = [...new Set(last.map(r => r.platform))], P = plat !== 'alles' && !plats.includes(plat) ? 'alles' : plat;
-  const rows = last.filter(r => P === 'alles' || r.platform === P).sort((a, b) => String(byS[a.short_id]?.datum).localeCompare(String(byS[b.short_id]?.datum)) || a.platform.localeCompare(b.platform));
-  const name = r => (byS[r.short_id]?.titel || 'Short ' + r.short_id) + (P === 'alles' ? ' · ' + PLAT[r.platform] : '');
+  const rows = last.filter(r => P === 'alles' || r.platform === P);
+  const ids = [...new Set(rows.map(r => r.short_id))].sort((a, b) => String(byS[b]?.datum || '').localeCompare(String(byS[a]?.datum || '')) || String(byS[b]?.tijd || '').localeCompare(String(byS[a]?.tijd || '')));
   const upd = stats.reduce((a, r) => r.created_at > a ? r.created_at : a, '');
   const tabsP = [['alles', 'Alles'], ...plats.map(p => [p, PLAT[p] || p])].map(([k, l]) => `<button class="${k === P ? 'on' : ''}" data-gp="${k}">${l}</button>`).join('');
-  const tr = rows.map(r => `<tr><td>${esc(byS[r.short_id]?.titel || '')}</td><td>${PLAT[r.platform]}</td><td>${r.weergaven ?? '–'}</td><td>${r.gem_kijktijd_s != null ? String(r.gem_kijktijd_s).replace('.', ',') + ' s van ' + r.lengte_s + ' s' : '–'}</td>${METR(G).map(([, , f, g]) => `<td class="${okc(f(r), g) === 'ok' ? 'gok' : okc(f(r), g) === 'no' ? 'gno' : ''}">${fmtP(f(r))}</td>`).join('')}</tr>`).join('');
-  return `<div class="gwrap"><div class="rvmode">${tabsP}</div>
-    ${gKpis(rows, G)}
-    ${METR(G).map(([, l, f, g]) => `<div class="gchart"><h3>${l} per short <span>stippellijn = doel ${g}%</span></h3>${gBars(rows, f, g, name)}</div>`).join('')}
-    <table class="fintab"><tr><th>Short</th><th>Kanaal</th><th>Weergaven</th><th>Gem. kijktijd</th><th>% bekeken</th><th>% na 3 s</th><th>% helemaal</th></tr>${tr || '<tr><td colspan="7" class="muted">Nog geen cijfers.</td></tr>'}</table>
-    <p class="gnote">Bijgewerkt ${upd ? new Date(upd).toLocaleString('nl-NL', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '–'}. Facebook + Instagram geeft geen % helemaal bekeken.</p></div>`; }
+  return `<div class="gwrap">${plats.length > 1 ? `<div class="rvmode">${tabsP}</div>` : ''}
+    ${rows.length ? goalBlock(rows, G, 'Komen onze shorts door de test?') + g2table(ids.map(id => [byS[id]?.titel || 'Short ' + id, rows.filter(r => r.short_id === id)]), G, 'Per short') : '<p class="muted">Nog geen cijfers.</p>'}
+    <p class="gnote">Bijgewerkt ${upd ? new Date(upd).toLocaleString('nl-NL', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '–'}. Klik bij een short in de lijst op Grafieken voor de cijfers per kanaal.</p></div>`; }
 function gLine(rows) { // weergaven per meetdag, één lijn per kanaal
   const ds = [...new Set(rows.map(r => r.datum))].sort(); if (ds.length < 2) return '';
   const W = 600, H = 160, pl = 34, pr = 10, pt = 10, pb = 22, mx = Math.max(1, ...rows.map(r => r.weergaven || 0));
@@ -733,9 +762,9 @@ function shortStats(x, stats, G) {
   const all = stats.filter(r => r.short_id === x.id), last = latest(all);
   const ov = document.createElement('div'); ov.className = 'detailov';
   ov.innerHTML = `<div class="detailbox" style="max-width:720px"><button class="btn ghost bigclose" title="Sluiten (Esc)">✕</button><div class="dmeta">
-    <div class="dtitle" style="color:var(--sun);padding-right:40px">${esc(x.titel || '')}</div><div class="muted" style="margin-bottom:12px">Grafieken · per kanaal tegen het doel</div>
-    ${last.length ? gKpis(last, G) + METR(G).map(([, l, f, g]) => `<div class="gchart"><h3>${l} <span>doel ${g}%</span></h3>${gBars(last, f, g, r => PLAT[r.platform])}</div>`).join('')
-      + (gLine(all) ? `<div class="gchart"><h3>Weergaven per dag</h3>${gLine(all)}</div>` : '') : '<p class="muted">Nog geen cijfers voor deze short.</p>'}</div></div>`;
+    <div class="dtitle" style="color:var(--sun);padding-right:40px;margin-bottom:12px">${esc(x.titel || '')}</div>
+    ${last.length ? goalBlock(last, G, 'Komt deze short door de test?') + (new Set(last.map(r => r.platform)).size > 1 ? g2table(last.map(r => [PLAT[r.platform], [r]]), G, 'Per kanaal') : '')
+      + (gLine(all) ? `<div class="g2row"><div class="g2q" style="margin-bottom:6px">Kijkers per dag</div>${gLine(all)}</div>` : '') : '<p class="muted">Nog geen cijfers voor deze short.</p>'}</div></div>`;
   const close = () => { ov.remove(); document.removeEventListener('keydown', esck); const t = document.querySelector('.gtip'); if (t) t.style.display = 'none'; };
   const esck = e => { if (e.key === 'Escape') close(); };
   ov.onclick = e => { if (e.target === ov) close(); }; ov.querySelector('.bigclose').onclick = close; document.addEventListener('keydown', esck);
