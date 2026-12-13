@@ -726,7 +726,7 @@ function goalBlock(rows, G, vraag) { // Berend 13-12: vraag + antwoord, daaronde
   const v3 = wavg(rows, r => r.pct_3s), vb = wavg(rows, pctB), vv = wavg(rows, r => r.pct_voltooid);
   const L = wavg(rows, r => r.lengte_s), W = wavg(rows, r => r.gem_kijktijd_s);
   const met = [v3 != null && v3 >= G.p3, vb != null && vb >= G.bek, vv != null && vv >= G.vol], allOk = met.every(Boolean);
-  const gaps = [v3 == null ? -1 : (G.p3 - v3) / G.p3, vb == null ? -1 : (G.bek - vb) / G.bek, vv == null ? -1 : (G.vol - vv) / G.vol], worst = gaps.indexOf(Math.max(...gaps));
+  const gaps = [v3 == null ? -1 : (G.p3 - v3) / G.p3, vb == null ? -1 : (G.bek - vb) / G.bek, vv == null ? -1 : (G.vol - vv) / G.vol], worst = met.indexOf(false); // eerste eis die niet gehaald wordt = waar kijkers afhaken
   const n = v => v == null ? '–' : Math.round(v);
   const row = (i, q, val, need, bar, goal, txt) => `<div class="g2row"><div class="g2h"><span class="g2q">${i}. ${q}</span><span class="g2n">${val} · nodig: <span class="y">${need}</span></span></div>
     <div class="g2bar"><i class="${met[i - 1] ? 'ok' : ''}" style="width:${Math.min(100, bar || 0)}%"></i><b style="left:${goal}%"></b></div><div class="g2lg"><span class="${met[i - 1] ? 'ok' : 'r'}">${txt}</span><span>┆ = doel</span></div></div>`;
