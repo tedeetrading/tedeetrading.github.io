@@ -809,7 +809,7 @@ const TABS = {
       if (F === 'soort:uurmix') return l.filter(x => /uurmix/i.test(x.titel || ''));
       return l; };
     vids = applyF(allV); sh = applyF(sh || []);
-    const SV = new Set(); if (MODE === 'shorts') { try { const { data: sf } = await sb.storage.from('hub-songs').list('shorts', { limit: 1000 }); (sf || []).forEach(f => { SV.add(f.name); VER['shorts/' + f.name] = f.updated_at || ''; }); } catch (e) {} }
+    const SV = new Set(); if (MODE === 'shorts') { try { const { data: sf } = await sb.storage.from('hub-songs').list('shorts', { limit: 1000 }); (sf || []).forEach(f => { SV.add(f.name); VER['shorts/' + f.name] = (f.metadata && (f.metadata.eTag || f.metadata.lastModified)) || f.updated_at || ''; }); } catch (e) {} }
     const FL = MODE === 'shorts' ? { alles:'Alles', plan:'Ingepland', unplan:'Niet ingepland', nodate:'Nog in te plannen' } : { nieuw:'Laatst toegevoegd', alles:'Alles', klaar:'Klaar', open:'Nog maken' };
     const SL = { 'soort:song':'Songs', 'soort:set':'Sets', 'soort:uurmix':'Uurmixen' };
     const fLabel = F.startsWith('stijl:') ? F.slice(6) : (FL[F] || SL[F] || 'Op datum');
@@ -1057,7 +1057,7 @@ const TABS = {
   },
   async Controle() {
     const [man0, { data: todo }, { data: shs }] = await Promise.all([
-      sb.storage.from('hub-songs').list('shorts', { limit: 1000 }).then(({ data }) => (data || []).forEach(f => { VER['shorts/' + f.name] = f.updated_at || ''; })).catch(() => {}).then(() =>
+      sb.storage.from('hub-songs').list('shorts', { limit: 1000 }).then(({ data }) => (data || []).forEach(f => { VER['shorts/' + f.name] = (f.metadata && (f.metadata.eTag || f.metadata.lastModified)) || f.updated_at || ''; })).catch(() => {}).then(() =>
       fetch('review/review.json?' + Date.now()).then(r => r.ok ? r.json() : []).catch(() => [])),
       sb.from('hub_todo').select('*').like('taak', '🎬%').order('id'),
       sb.from('hub_shorts').select('*').order('datum').order('tijd')]);
