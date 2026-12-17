@@ -319,6 +319,7 @@
   .bigclose { position:fixed; top:16px; right:20px; width:44px; height:44px; border-radius:50%; border:0; background:#222; color:#fff; font-size:20px; cursor:pointer; }
   .kch { cursor:pointer; } .kch.off { opacity:.22; filter:grayscale(1); }
   .idtag.desc { white-space:pre-wrap; font-size:13px; line-height:1.4; background:#ffffff0d; border-radius:8px; padding:8px; display:block; }
+  button.kpi.kf { cursor:pointer; text-align:left; font:inherit; color:inherit; } button.kpi.kf.on { outline:2px solid var(--sun); }
   .car { position:absolute; inset:0; overflow:hidden; background:#000; }
   .ctrack { display:flex; width:100%; height:100%; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; }
   .ctrack::-webkit-scrollbar { display:none; }
@@ -869,7 +870,7 @@ const TABS = {
     const G = { bek: GI.doel_pct_bekeken ?? 70, p3: GI.doel_pct_3s ?? 65, vol: GI.doel_pct_voltooid ?? 40 };
     let SVM = 'lijst'; try { SVM = localStorage.getItem('hubShView') || 'lijst'; } catch (e) {} let GP = 'alles'; try { GP = localStorage.getItem('hubShPlat') || 'alles'; } catch (e) {}
     // ---- filter (uitklapmenu) ----
-    const FK = 'hubF_' + MODE; let F = 'alles'; try { F = localStorage.getItem(FK) || 'alles'; } catch (e) {} if (F === 'vanaf') F = 'alles'; if (MODE === 'shorts' && !['alles','plan','unplan','nodate'].includes(F)) F = 'alles';
+    const FK = 'hubF_' + MODE; let F = 'alles'; try { F = localStorage.getItem(FK) || 'alles'; } catch (e) {} if (F === 'vanaf') F = 'alles'; if (MODE === 'shorts' && F === 'nodate') F = 'unplan'; if (MODE === 'shorts' && !['alles','plan','unplan'].includes(F)) F = 'alles';
     const isKl = st => /klaar|ingepland|live|✅/i.test(st||'');
     const stamp = x => x.updated_at || x.created_at || '';
     const allV = vids || [];
@@ -887,7 +888,7 @@ const TABS = {
           if (!has(a)) return (dagNr[a.id] || 0) - (dagNr[b.id] || 0);
           const A = upl[a.audio] || '', B = upl[b.audio] || ''; return A !== B ? (A < B ? 1 : -1) : (b.id - a.id); }); }
       if (MODE === 'shorts') { const pl = x => /live|ingepland/i.test(x.status || '');
-        if (F === 'plan') return l.filter(pl); if (F === 'unplan') return l.filter(x => !pl(x) && x.datum); if (F === 'nodate') return l.filter(x => !pl(x) && !x.datum); return l; }
+        if (F === 'plan') return l.filter(pl); if (F === 'unplan') return l.filter(x => !pl(x)); return l; }
       if (F === 'klaar') return l.filter(x => isKl(x.status));
       if (F === 'open') return l.filter(x => !isKl(x.status));
       if (F.startsWith('stijl:')) return l.filter(x => x.niche === F.slice(6));
@@ -895,9 +896,9 @@ const TABS = {
       if (F === 'soort:set') return l.filter(x => x.soort !== 'song' && !/uurmix/i.test(x.titel || ''));
       if (F === 'soort:uurmix') return l.filter(x => /uurmix/i.test(x.titel || ''));
       return l; };
-    vids = applyF(allV); sh = applyF(sh || []);
+    const shAll = sh || []; vids = applyF(allV); sh = applyF(sh || []);
     const SV = new Set(); if (MODE === 'shorts') { try { const { data: sf } = await sb.storage.from('hub-songs').list('shorts', { limit: 1000 }); (sf || []).forEach(f => { SV.add(f.name); VER['shorts/' + f.name] = (f.metadata && (f.metadata.eTag || f.metadata.lastModified)) || f.updated_at || ''; }); } catch (e) {} }
-    const FL = MODE === 'shorts' ? { alles:'Alles', plan:'Ingepland', unplan:'Niet ingepland', nodate:'Nog in te plannen' } : { nieuw:'Laatst toegevoegd', alles:'Alles', klaar:'Klaar', open:'Nog maken' };
+    const FL = MODE === 'shorts' ? { alles:'Alles', plan:'Ingepland', unplan:'Niet ingepland' } : { nieuw:'Laatst toegevoegd', alles:'Alles', klaar:'Klaar', open:'Nog maken' };
     const SL = { 'soort:song':'Songs', 'soort:set':'Sets', 'soort:uurmix':'Uurmixen' };
     const fLabel = F.startsWith('stijl:') ? F.slice(6) : (FL[F] || SL[F] || 'Op datum');
     const stijlen = MODE === 'shorts' ? [] : [...new Set(allV.map(v => v.niche).filter(Boolean))].sort();
@@ -935,7 +936,7 @@ const TABS = {
           ${(x.kanalen ?? 'youtube').includes('youtube') ? (x.youtube_id ? `<div class="morebtns"><a class="btn ghost" href="https://youtube.com/shorts/${x.youtube_id}" target="_blank" rel="noopener">Bekijk op YouTube</a></div>` : `<div class="row"><span class="muted">YouTube-ID</span><span data-t="hub_shorts" data-m="${m}" data-f="youtube_id" data-ph="(plakken)" class="idtag">${esc(x.youtube_id||'')}</span></div>`) : ''}
           <div style="flex:1"></div><div class="sbar" style="padding:0">${has ? '<span></span>' : '<span class="muted">Nog geen video</span>'}<button class="sflip">↻ Terug</button></div></div>
       </div></div>`; };
-    const sCards = (sh||[]).filter(shPlan).map(sCard).join(''), sCardsU = (sh||[]).filter(x => !shPlan(x) && x.datum).map(sCard).join(''), sCardsN = (sh||[]).filter(x => !shPlan(x) && !x.datum).map(sCard).join('');
+    const sCards = (sh||[]).filter(shPlan).map(sCard).join(''), sCardsU = (sh||[]).filter(x => !shPlan(x)).map(sCard).join(''), sCardsN = '';
     const bar = title => `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
         <h2 style="margin:0">${title}</h2><span class="spacer"></span>${MODE === 'shorts' ? `<div class="rvmode" style="margin:0" id="shView"><button class="${SVM !== 'graf' && SVM !== 'dag' ? 'on' : ''}" data-v="lijst">Lijst</button><button class="${SVM === 'dag' ? 'on' : ''}" data-v="dag">Per dag</button><button class="${SVM === 'graf' ? 'on' : ''}" data-v="graf">Grafieken</button></div>` : ''}<div class="tbar" ${MODE === 'shorts' && (SVM === 'graf' || SVM === 'dag') ? 'style="display:none"' : ''}>
         <button class="btn ghost" id="shiftMin">◀ 1 dag<span class="lg"> eerder</span></button>
@@ -954,12 +955,12 @@ const TABS = {
           <div class="kbar"><i style="width:${pct}%"></i></div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${sub}</div></div></div>`;
     };
     const V = vids || [];
-    const kpiHtml = MODE === 'shorts' ? (() => { const L = sh || [], pl = x => /live|ingepland/i.test(x.status || ''); const k = (v, l, dim) => `<div class="kpi"><div class="kv ${dim ? 'dim' : ''}">${v}</div><div class="kl">${l}</div></div>`;
-        return `<div class="kpis k3">${k(L.filter(pl).length, 'Ingepland')}${k(L.filter(x => !pl(x) && x.datum).length, 'Niet ingepland', 1)}${k(L.filter(x => !pl(x) && !x.datum).length, 'Nog in te plannen', 1)}</div>`; })()
+    const kpiHtml = MODE === 'shorts' ? (() => { const L = shAll, pl = x => /live|ingepland/i.test(x.status || ''); const k = (f, v, l, dim) => `<button class="kpi kf ${F === f ? 'on' : ''}" data-kf="${f}" title="Klik om alleen deze te tonen"><div class="kv ${dim ? 'dim' : ''}">${v}</div><div class="kl">${l}</div></button>`;
+        return `<div class="kpis k3">${k('alles', L.length, 'Alles')}${k('plan', L.filter(pl).length, 'Ingepland')}${k('unplan', L.filter(x => !pl(x)).length, 'Niet ingepland', 1)}</div>`; })()
       : kpi(V, [['Sets', V.filter(v => v.soort !== 'song' && !/uurmix/i.test(v.titel))], ['Uurmixen', V.filter(v => /uurmix/i.test(v.titel))], ['Songs', V.filter(v => v.soort === 'song')]]);
     const note = '<p class="muted">Titel met ↗ = staat op YouTube: klik om hem in Studio te openen. Status wijzigen: klik op het label, typ, Enter. YouTube-ID plakken: via ⋯ achter de regel.</p>';
     $('#view').innerHTML = MODE === 'shorts'
-      ? SVM === 'graf' ? bar('Shorts') + statsView(stats, sh, G, GP) : SVM === 'dag' ? bar('Shorts') + dagView(sh, sCard) : bar('Shorts') + kpiHtml + `<div class="shead">Ingepland <span class="muted">· live of ingepland op de kanalen</span></div><div class="sgrid">${sCards || '<p class="muted">Nog niets ingepland.</p>'}</div><div class="shead">Niet ingepland <span class="muted">· nog niet op de kanalen gezet</span></div><div class="sgrid">${sCardsU}</div>` + (sCardsN ? `<div class="shead">Nog in te plannen <span class="muted">· nog geen datum, wacht op de drop van de video</span></div><div class="sgrid">${sCardsN}</div>` : '') + '<p class="muted">Klik op ▶ om een short te bekijken. ↻ Details draait de kaart om. Status, YouTube-ID en notitie: klik, typ, Enter.</p>'
+      ? SVM === 'graf' ? bar('Shorts') + statsView(stats, sh, G, GP) : SVM === 'dag' ? bar('Shorts') + dagView(sh, sCard) : bar('Shorts') + kpiHtml + (F !== 'unplan' ? `<div class="shead">Ingepland <span class="muted">· live of ingepland op de kanalen</span></div><div class="sgrid">${sCards || '<p class="muted">Nog niets ingepland.</p>'}</div>` : '') + (F !== 'plan' ? `<div class="shead">Niet ingepland <span class="muted">· nog niet op de kanalen gezet</span></div><div class="sgrid">${sCardsU || '<p class="muted">Alles is ingepland.</p>'}</div>` : '') + (sCardsN ? `<div class="shead">Nog in te plannen <span class="muted">· nog geen datum, wacht op de drop van de video</span></div><div class="sgrid">${sCardsN}</div>` : '') + '<p class="muted">Klik op ▶ om een short te bekijken. ↻ Details draait de kaart om. Status, YouTube-ID en notitie: klik, typ, Enter.</p>'
       : bar("Video's: dag 1–60") + kpiHtml + `<table><tr><th class="c-thumb"></th><th>Status</th><th>Drop</th><th style="text-align:center">Kanaal</th><th>Video</th><th>Stijl</th><th>Lengte</th><th style="position:relative;width:60px"><button class="shufbtn" id="shufBtn" title="Shuffle: alles in willekeurige volgorde afspelen"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.9 3.9-1.25-1.67L13.4 6H17V3zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-3.6L5.6 8H3V6zm0 10h2.6l2.15-2.87L9 14.8 7.4 18H3v-2z"/></svg></button></th></tr>${vRows}</table>` + note;
     if (MODE === 'shorts') {
       $('#shView').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { try { localStorage.setItem('hubShView', b.dataset.v); } catch (e) {} TABS.Planning(MODE); });
@@ -998,6 +999,7 @@ const TABS = {
     };
     $('#fBtn').onclick = e => { e.stopPropagation(); $('#fmenu').hidden = !$('#fmenu').hidden; };
     $('#fmenu').querySelectorAll('[data-fo]').forEach(b => b.onclick = () => { try { localStorage.setItem(FK, b.dataset.fo); } catch (e) {} show(); });
+    document.querySelectorAll('[data-kf]').forEach(b => b.onclick = () => { try { localStorage.setItem(FK, b.dataset.kf); } catch (e) {} show(); });
     $('#shiftMin').onclick = () => shift(-1);
     $('#shiftPlus').onclick = () => shift(1);
     $('#view').querySelectorAll('.scard .sflip:not(.copyb):not(.sgraf)').forEach(b => b.onclick = e => { e.stopPropagation(); b.closest('.scard').classList.toggle('back'); });
