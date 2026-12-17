@@ -565,9 +565,16 @@ async function carInit(root) {
     c.querySelector('.cprev').onclick = e => { e.stopPropagation(); go(cur - 1); };
     c.querySelector('.cnext').onclick = e => { e.stopPropagation(); go(cur + 1); };
     tr.onscroll = () => { const k = Date.now() - tm < 700 ? cur : (cur = at()); c.querySelectorAll('.cdots i').forEach((d, j) => d.classList.toggle('on', j === k)); c.querySelector('.ccount').textContent = (k + 1) + '/' + n; };
-    const ab = c.querySelector('.caud'); if (ab) { let a = null; ab.onclick = async e => { e.stopPropagation();
-      if (!a) { a = new Audio(await signed('shorts/' + id + '_audio.m4a')); a.loop = true; }
-      if (a.paused) { a.play(); ab.classList.add('on'); } else { a.pause(); ab.classList.remove('on'); } }; }
+    // Muziek speelt automatisch mee, net als op TikTok/Instagram (♫ = aan/uit)
+    const ab = c.querySelector('.caud'); if (ab) {
+      if (window._carA) { try { window._carA.pause(); } catch (e) {} }
+      const a = new Audio(); a.loop = true; a.preload = 'auto'; window._carA = a; c._aud = a;
+      const on = () => { if (a.paused && !c._off) a.play().then(() => ab.classList.add('on')).catch(() => {}); };
+      signed('shorts/' + id + '_audio.m4a').then(u => { a.src = u; if (c.closest('.rvcar')) on(); });
+      ab.onclick = e => { e.stopPropagation(); if (a.paused) { c._off = false; on(); } else { c._off = true; a.pause(); ab.classList.remove('on'); } };
+      c.addEventListener('pointerdown', () => on(), true);
+      new MutationObserver(() => { if (!document.body.contains(c)) a.pause(); }).observe(document.body, { childList: true, subtree: true });
+    }
   }
 }
 new MutationObserver(() => { const v = document.getElementById('view'); if (v && v.querySelector('.car:not([data-ok])')) carInit(v); }).observe(document.body, { childList: true, subtree: true });
