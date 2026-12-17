@@ -731,23 +731,24 @@ function bigView(src) {
 // ---- Per dag (Berend 13-12): welke shorts er per dag online gaan ----
 // ---- Per kanaal (Berend 13-12): per short zien of hij op TikTok / Instagram / Facebook / YouTube staat ----
 let PS = {}; const PK = [['tiktok','TikTok'],['instagram','Instagram'],['facebook','Facebook'],['youtube','YouTube']];
-const pOk = (x, p) => { const v = (PS[x.id] || {})[p]; return v === 'ingepland' || v === 'live'; };
+const pHas = (x, p) => (x.kanalen || '').split(',').includes(p); // dit kanaal hoort bij deze short
+const pOk = (x, p) => { if (PS[x.id] && PS[x.id][p]) { const v = PS[x.id][p]; return v === 'ingepland' || v === 'live'; } return pHas(x, p) && /live|ingepland/i.test(x.status || ''); };
 const pLbl = v => v === 'live' ? 'live' : v === 'ingepland' ? 'ingepland' : 'nog niet';
-const pBadges = x => `<span class="pbs">${PK.map(([p, n]) => { const v = (PS[x.id] || {})[p]; return `<span class="pb ${pOk(x, p) ? 'ok' : 'no'}" title="${n}: ${pLbl(v)}"><span class="ic">${ICON[n]}</span>${pOk(x, p) ? '✓' : '✗'}</span>`; }).join('')}</span>`;
+const pBadges = x => `<span class="pbs">${PK.filter(([p]) => pHas(x, p)).map(([p, n]) => `<span class="pb ${pOk(x, p) ? 'ok' : 'no'}" title="${n}: ${pOk(x, p) ? (/live/i.test(x.status || '') ? 'live' : 'ingepland') : 'nog niet ingepland'}"><span class="ic">${ICON[n]}</span>${pOk(x, p) ? '✓' : '✗'}</span>`).join('')}</span>`;
 function dagView(shorts, card) {
   const typ = x => { const T = x.titel || ''; if (/^Day/.test(T)) return ['d', 'Day-serie']; if (/^Top 5|^Echt/.test(T)) return ['e', 'Echte mensen']; const n = +(T.match(/^Viraal (\d+)/) || [])[1]; return n && n < 65 ? ['f', 'Figuur'] : ['e', 'Echte mensen']; };
   const today = new Date().toISOString().slice(0, 10);
-  const L = (shorts || []).filter(x => x.datum && x.datum >= today && x.datum < '2099-01-01' && (x.kanalen || '').includes('tiktok') && !/afgekeurd|feedback/i.test(x.status || ''));
+  const L = (shorts || []).filter(x => x.datum && x.datum >= today && x.datum < '2099-01-01' && (x.kanalen || '') && !/afgekeurd|feedback/i.test(x.status || ''));
   const byD = {}; L.forEach(x => (byD[x.datum] ||= []).push(x));
   const ds = Object.keys(byD).sort(); if (!ds.length) return '<p class="muted">Nog niets gepland.</p>';
-  const okUntil = {}; PK.forEach(([p]) => { let last = null; for (const k of ds) { if (byD[k].every(x => pOk(x, p))) last = k; else break; } okUntil[p] = last; });
+  const okUntil = {}; PK.forEach(([p]) => { let last = null; for (const k of ds) { const m = byD[k].filter(x => pHas(x, p)); if (!m.length) continue; if (m.every(x => pOk(x, p))) last = k; else break; } okUntil[p] = last; });
   const top = `<div class="psum"><b>Planning per kanaal</b>${PK.map(([p, n]) => `<span class="pb ${okUntil[p] ? 'ok' : 'no'}"><span class="ic">${ICON[n]}</span>${n}: ${okUntil[p] ? 'in orde t/m ' + nlDatum(okUntil[p]) : 'nog niets ingepland'}</span>`).join('')}</div>`;
   const out = []; for (let d = new Date(ds[0] + 'T12:00:00Z'); d.toISOString().slice(0, 10) <= ds[ds.length - 1]; d = new Date(d.getTime() + 864e5)) {
     const k = d.toISOString().slice(0, 10), it = (byD[k] || []).sort((a, b) => String(a.tijd).localeCompare(String(b.tijd)));
     const has = c => it.some(x => typ(x)[0] === c);
     const rows = `<div class="dlab">${it.map(x => { const [c, l] = typ(x); return `<span><b>${esc(String(x.tijd || '').slice(0, 5))}</b> <span class="dtype ${c}">${l}</span></span>`; }).join('')}</div><div class="sgrid">${it.map(card).join('')}</div>`;
     const miss = [!has('f') ? 'geen figuur' : '', !has('e') ? 'geen echte mensen' : ''].filter(Boolean);
-    const pday = it.length ? `<div class="pday">${PK.map(([p, n]) => { const c = it.filter(x => pOk(x, p)).length; return `<span class="pb ${c === it.length ? 'ok' : 'no'}" title="${n}: ${c} van ${it.length} ingepland"><span class="ic">${ICON[n]}</span>${c}/${it.length}</span>`; }).join('')}</div>` : '';
+    const pday = it.length ? `<div class="pday">${PK.map(([p, n]) => { const m = it.filter(x => pHas(x, p)); if (!m.length) return ''; const c = m.filter(x => pOk(x, p)).length; return `<span class="pb ${c === m.length ? 'ok' : 'no'}" title="${n}: ${c} van ${m.length} ingepland"><span class="ic">${ICON[n]}</span>${c}/${m.length}</span>`; }).join('')}</div>` : '';
     out.push(`<div class="dday ${k === today ? 'today' : ''}"><h3>${nlDatum(k)}<span>${it.length} short${it.length === 1 ? '' : 's'}</span></h3>${pday}${rows}${miss.length ? `<div class="dmiss">Nog leeg: ${miss.join(' · ')}</div>` : ''}</div>`); }
   return top + `<div class="dwrap">${out.join('')}</div>`;
 }
@@ -881,7 +882,7 @@ const TABS = {
         <div class="sface fr"><div class="svid" ${has ? `data-vid="shorts/${x.id}.mp4"${SV.has(x.id + '.jpg') ? ` data-poster="shorts/${x.id}.jpg"` : ''}` : ''}>${has ? '<button class="splay" title="Afspelen">▶</button>' : '<div class="sph">Nog geen video</div>'}
           <span class="sdate">${d ? nlDatum(d) + ' · ' + esc(x.tijd||'') : 'Nog geen datum'}</span></div>
           <div class="sinfo">${titleCell('hub_shorts', x)}</div>
-          <div class="sbar"><span style="display:flex;align-items:center;gap:10px">${shStatus('hub_shorts', x)}${PS[x.id] ? pBadges(x) : `<span class="icons" style="display:inline-flex;gap:4px">${['TikTok','YouTube','Facebook','Instagram'].filter(k => (x.kanalen ?? 'youtube,tiktok,instagram,facebook').split(',').includes(k.toLowerCase())).map(k => `<span title="${k === 'YouTube' ? 'YouTube Shorts' : k}" class="ic">${ICON[k]}</span>`).join('')}</span>`}</span><span style="display:inline-flex;gap:6px">${stats.some(r => r.short_id === x.id) ? `<button class="sflip sgraf" data-gid="${x.id}" title="Grafieken van deze short">Grafieken</button>` : ''}<button class="sflip" title="Omdraaien: details">↻ Details</button></span></div></div>
+          <div class="sbar"><span style="display:flex;align-items:center;gap:10px">${shStatus('hub_shorts', x)}${pBadges(x)}${'' && `<span class="icons" style="display:inline-flex;gap:4px">${['TikTok','YouTube','Facebook','Instagram'].filter(k => (x.kanalen ?? 'youtube,tiktok,instagram,facebook').split(',').includes(k.toLowerCase())).map(k => `<span title="${k === 'YouTube' ? 'YouTube Shorts' : k}" class="ic">${ICON[k]}</span>`).join('')}</span>`}</span><span style="display:inline-flex;gap:6px">${stats.some(r => r.short_id === x.id) ? `<button class="sflip sgraf" data-gid="${x.id}" title="Grafieken van deze short">Grafieken</button>` : ''}<button class="sflip" title="Omdraaien: details">↻ Details</button></span></div></div>
         <div class="sface bk"><div style="font-weight:700;color:var(--sun)">${esc(x.titel||'')}</div>
           <div class="row"><span class="muted">Gepland</span><span>${d ? nlDatum(d) + (d===today?' (vandaag)':'') + ' · ' + esc(x.tijd||'') : 'Nog geen datum'}</span></div>
           <div class="row"><span class="muted">Status</span>${shStatus('hub_shorts', x)}</div>
