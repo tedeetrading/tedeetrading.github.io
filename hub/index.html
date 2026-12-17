@@ -920,7 +920,8 @@ const TABS = {
       if (F === 'soort:uurmix') return l.filter(x => /uurmix/i.test(x.titel || ''));
       return l; };
     // Feedback/afgekeurd hoort niet in de Shorts-lijst: dat is nog werk en staat in Controle (Berend 17-12)
-    const shRaw = sh || []; const vandaagNL = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' }); const shAll = (sh || []).filter(x => !/afgekeurd|feedback|controle/i.test(x.status || '') && !(x.datum && (x.datum < vandaagNL || (x.datum === vandaagNL && /live/i.test(x.status || ''))))); // al gepost = uit beeld (Berend 17-12), niets verwijderd // alleen goedgekeurd/ingepland/live; de rest staat in Controle vids = applyF(allV); sh = applyF(shAll);
+    const shRaw = sh || []; const vandaagNL = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' }); const shAll = (sh || []).filter(x => !/afgekeurd|feedback|controle/i.test(x.status || '') && !(x.datum && (x.datum < vandaagNL || (x.datum === vandaagNL && /live/i.test(x.status || ''))))); // al gepost = uit beeld (Berend 17-12), niets verwijderd; alleen goedgekeurd/ingepland/live, de rest staat in Controle
+    vids = applyF(allV); sh = applyF(shAll);
     const SV = new Set(); if (MODE === 'shorts') { try { const { data: sf } = await sb.storage.from('hub-songs').list('shorts', { limit: 1000 }); (sf || []).forEach(f => { SV.add(f.name); VER['shorts/' + f.name] = (f.metadata && (f.metadata.eTag || f.metadata.lastModified)) || f.updated_at || ''; }); } catch (e) {} }
     const FL = MODE === 'shorts' ? { alles:'Alles', plan:'Ingepland', unplan:'Niet ingepland' } : { nieuw:'Laatst toegevoegd', alles:'Alles', klaar:'Klaar', open:'Nog maken' };
     const SL = { 'soort:song':'Songs', 'soort:set':'Sets', 'soort:uurmix':'Uurmixen' };
