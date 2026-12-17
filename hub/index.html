@@ -559,11 +559,12 @@ async function carInit(root) {
   for (const c of root.querySelectorAll('.car:not([data-ok])')) {
     c.dataset.ok = 1; const id = c.dataset.cid, n = +c.dataset.n, tr = c.querySelector('.ctrack'), imgs = [...tr.querySelectorAll('img')];
     const U = await signedMany(imgs.map(i => i.dataset.p)); imgs.forEach(i => i.src = U[i.dataset.p] || '');
-    const go = k => tr.scrollTo({ left: Math.max(0, Math.min(n - 1, k)) * tr.clientWidth, behavior: 'smooth' });
+    let cur = 0, tm = 0;
     const at = () => Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
-    c.querySelector('.cprev').onclick = e => { e.stopPropagation(); go(at() - 1); };
-    c.querySelector('.cnext').onclick = e => { e.stopPropagation(); go(at() + 1); };
-    tr.onscroll = () => { const k = at(); c.querySelectorAll('.cdots i').forEach((d, j) => d.classList.toggle('on', j === k)); c.querySelector('.ccount').textContent = (k + 1) + '/' + n; };
+    const go = k => { cur = Math.max(0, Math.min(n - 1, k)); tm = Date.now(); tr.scrollTo({ left: cur * tr.clientWidth, behavior: 'smooth' }); };
+    c.querySelector('.cprev').onclick = e => { e.stopPropagation(); go(cur - 1); };
+    c.querySelector('.cnext').onclick = e => { e.stopPropagation(); go(cur + 1); };
+    tr.onscroll = () => { const k = Date.now() - tm < 700 ? cur : (cur = at()); c.querySelectorAll('.cdots i').forEach((d, j) => d.classList.toggle('on', j === k)); c.querySelector('.ccount').textContent = (k + 1) + '/' + n; };
     const ab = c.querySelector('.caud'); if (ab) { let a = null; ab.onclick = async e => { e.stopPropagation();
       if (!a) { a = new Audio(await signed('shorts/' + id + '_audio.m4a')); a.loop = true; }
       if (a.paused) { a.play(); ab.classList.add('on'); } else { a.pause(); ab.classList.remove('on'); } }; }
