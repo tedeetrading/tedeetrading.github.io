@@ -321,6 +321,8 @@
   .kch { cursor:pointer; } .kch.off { opacity:.22; filter:grayscale(1); }
   .idtag.desc { white-space:pre-wrap; font-size:13px; line-height:1.4; background:#ffffff0d; border-radius:8px; padding:8px; display:block; }
   button.kpi.kf { cursor:pointer; text-align:left; font:inherit; color:inherit; } button.kpi.kf.on { outline:2px solid var(--sun); }
+  .ytsong { max-width:1100px; margin:0 auto 18px; } .ytrow { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+  @media (max-width:700px){ .ytrow { gap:6px; } .ytrow .sinfo, .ytrow .sbar, .ytrow .sbadges { font-size:11px; } }
   .car { position:absolute; inset:0; overflow:hidden; background:#000; }
   .ctrack { display:flex; width:100%; height:100%; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; }
   .ctrack::-webkit-scrollbar { display:none; }
@@ -581,24 +583,24 @@ async function carInit(root) {
 }
 // Alleen kijken naar #view (niet de hele pagina): voorkomt haperen bij elke kleine wijziging
 { let carT = 0; const vw = () => document.getElementById('view'); const hook = () => { const v = vw(); if (!v) return setTimeout(hook, 300); new MutationObserver(() => { clearTimeout(carT); carT = setTimeout(() => { if (v.querySelector('.car:not([data-ok])')) carInit(v); }, 120); }).observe(v, { childList: true }); }; hook(); }
-// ---- YouTube-tab (17-12): eigen planning voor YouTube Shorts (strategie + ingepland + voorstel) ----
+// ---- YouTube-tab (17-12): per song 4 shorts naast elkaar (Day-reeks + 3 lyric-shorts), met datum/tijd ----
 function ytView(all, info, sCard) {
   const get = k => (info.find(r => r.key === k) || {}).value || '';
-  let plan = []; try { plan = JSON.parse(get('yt_plan') || '[]'); } catch (e) {}
+  let st = { rows: [], extra: [] }; try { st = JSON.parse(get('yt_structuur') || '{}'); } catch (e) {}
   const strat = get('yt_strategie');
   const byId = Object.fromEntries(all.map(x => [x.id, x]));
-  const onYt = all.filter(x => (x.kanalen || '').split(',').includes('youtube') && !/afgekeurd|feedback/i.test(x.status || ''));
-  const items = [...onYt.map(x => ({ x, soort: 'yt' })), ...plan.filter(p => byId[p.id] && !/afgekeurd|feedback/i.test(byId[p.id].status || '')).map(p => ({ x: { ...byId[p.id], datum: p.datum, tijd: p.tijd, kanalen: 'youtube', status: 'voorstel' }, soort: 'voorstel', song: p.song }))]
-    .sort((a, b) => (a.x.datum + a.x.tijd).localeCompare(b.x.datum + b.x.tijd));
-  const planIds = new Set(plan.map(p => p.id));
-  const niet = all.filter(x => !planIds.has(x.id) && !/YouTube Shorts|Carrousel/.test(x.titel || '') && !/^Day #/.test(x.titel || '') && /akkoord|ingepland|live/i.test(x.status || '') && !(x.kanalen || '').includes('youtube'));
+  const ph = c => `<div class="scard"><div class="flip"><div class="sface fr"><div class="svid"><div class="sph"><b style="color:var(--sun)">${esc(c.label)}</b><br>nog te maken</div>
+      <span class="sdate">${nlDatum(c.datum)} · ${esc(c.tijd)}</span></div><div class="sinfo"><span class="muted">${esc(c.label)}</span></div></div></div></div>`;
+  const cell = c => c.id && byId[c.id] ? sCard({ ...byId[c.id], datum: c.datum, tijd: c.tijd }) : ph(c);
+  const rows = (st.rows || []).map(r => `<div class="ytsong"><div class="shead">${esc(r.song)} <span class="muted">· release ${nlDatum(r.release)} · shorts ${nlDatum(r.cells[0].datum)} t/m ${nlDatum(r.cells[r.cells.length - 1].datum)}</span></div>
+      <div class="ytrow">${r.cells.map(cell).join('')}</div></div>`).join('');
+  const ex = st.extra || [];
+  const extra = ex.length ? `<div class="ytsong"><div class="shead">Extra plekken <span class="muted">· grappige shorts waarvan de grap over muziek gaat</span></div><div class="ytrow">${ex.map(e => cell({ ...e, label: 'Extra' })).join('')}</div></div>` : '';
+  const n = (st.rows || []).reduce((a, r) => a + r.cells.length, 0) + ex.length, klaar = (st.rows || []).reduce((a, r) => a + r.cells.filter(c => c.id).length, 0) + ex.filter(e => e.id).length;
   const k = (v, l) => `<div class="kpi"><div class="kv">${v}</div><div class="kl">${l}</div></div>`;
-  return `<div class="kpis k3">${k(onYt.length, 'Op YouTube ingepland')}${k(items.length - onYt.length, 'Voorstel (wacht op akkoord)')}${k(niet.length, 'Niet voor YouTube')}</div>
-    ${strat ? `<div class="card" style="white-space:pre-wrap;line-height:1.5;margin:0 auto 16px;max-width:900px;padding:14px 16px">${esc(strat)}</div>` : ''}
-    <div class="shead">YouTube Shorts per datum <span class="muted">· geel = al ingepland, "voorstel" = nog niet ingepland</span></div>
-    <div class="sgrid">${items.map(i => sCard(i.x)).join('') || '<p class="muted">Nog niets.</p>'}</div>
-    <details style="max-width:900px;margin:0 auto 16px"><summary class="shead" style="cursor:pointer">Niet voor YouTube (${niet.length}) <span class="muted">· grap heeft niets met muziek te maken; blijft op TikTok/IG/FB</span></summary>
-    <p class="muted">${niet.map(x => esc(x.titel)).join(' · ')}</p></details>`;
+  return `<div class="kpis k3">${k((st.rows || []).length, 'Songs')}${k(n, 'YouTube Shorts gepland')}${k(n - klaar, 'Nog te maken')}</div>
+    ${strat ? `<details class="card" style="margin:0 auto 16px;max-width:1100px;padding:12px 16px"><summary style="cursor:pointer;font-weight:700">Strategie</summary><div style="white-space:pre-wrap;line-height:1.5;margin-top:8px">${esc(strat)}</div></details>` : ''}
+    ${rows}${extra}`;
 }
 let planTxt = v => '';
 function detailView(v, list) {
