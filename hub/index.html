@@ -992,7 +992,7 @@ const TABS = {
       $('#view').querySelectorAll('[data-gp]').forEach(b => b.onclick = () => { try { localStorage.setItem('hubShPlat', b.dataset.gp); } catch (e) {} TABS.Planning(MODE); });
       $('#view').querySelectorAll('.sgraf').forEach(b => b.onclick = e => { e.stopPropagation(); const x = (sh || []).find(y => y.id === +b.dataset.gid); if (x) shortStats(x, stats, G); });
       gTip($('#view'));
-      if (SVM === 'graf' || SVM === 'yt') return; }
+      if (SVM === 'graf') return; } // YouTube-tab: wel posters, afspelen en details (Berend 17-12)
     let selecting = false, sel = [];
     const tabel = MODE === 'shorts' ? 'hub_shorts' : 'hub_videos';
     const upd = () => { $('#swapBtn').textContent = `Omwisselen (${sel.length}/2)`; $('#swapBtn').disabled = sel.length !== 2; };
@@ -1022,11 +1022,11 @@ const TABS = {
       toast(error ? 'Fout: ' + error.message : (n > 0 ? 'Alles 1 dag later' : 'Alles 1 dag eerder'));
       if (!error) show();
     };
-    $('#fBtn').onclick = e => { e.stopPropagation(); $('#fmenu').hidden = !$('#fmenu').hidden; };
-    $('#fmenu').querySelectorAll('[data-fo]').forEach(b => b.onclick = () => { try { localStorage.setItem(FK, b.dataset.fo); } catch (e) {} show(); });
+    if ($('#fBtn')) $('#fBtn').onclick = e => { e.stopPropagation(); $('#fmenu').hidden = !$('#fmenu').hidden; };
+    if ($('#fmenu')) $('#fmenu').querySelectorAll('[data-fo]').forEach(b => b.onclick = () => { try { localStorage.setItem(FK, b.dataset.fo); } catch (e) {} show(); });
     document.querySelectorAll('[data-kf]').forEach(b => b.onclick = () => { try { localStorage.setItem(FK, b.dataset.kf); } catch (e) {} show(); });
-    $('#shiftMin').onclick = () => shift(-1);
-    $('#shiftPlus').onclick = () => shift(1);
+    if ($('#shiftMin')) $('#shiftMin').onclick = () => shift(-1);
+    if ($('#shiftPlus')) $('#shiftPlus').onclick = () => shift(1);
     $('#view').querySelectorAll('.scard .sflip:not(.copyb):not(.sgraf)').forEach(b => b.onclick = e => { e.stopPropagation(); b.closest('.scard').classList.toggle('back'); });
     $('#view').querySelectorAll('.copyb').forEach(b => b.onclick = e => { e.stopPropagation(); const t = b.closest('.sface').querySelector('.desc').innerText.trim();
       navigator.clipboard.writeText(t).then(() => toast('Beschrijving gekopieerd'), () => toast('Kopiëren lukte niet')); });
