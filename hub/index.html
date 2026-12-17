@@ -575,11 +575,12 @@ async function carInit(root) {
       signed('shorts/' + id + '_audio.m4a').then(u => { a.src = u; if (c.closest('.rvcar')) on(); });
       ab.onclick = e => { e.stopPropagation(); if (a.paused) { c._off = false; on(); } else { c._off = true; a.pause(); ab.classList.remove('on'); } };
       c.addEventListener('pointerdown', () => on(), true);
-      new MutationObserver(() => { if (!document.body.contains(c)) a.pause(); }).observe(document.body, { childList: true, subtree: true });
+      window.addEventListener('hashchange', () => a.pause(), { once: true });
     }
   }
 }
-new MutationObserver(() => { const v = document.getElementById('view'); if (v && v.querySelector('.car:not([data-ok])')) carInit(v); }).observe(document.body, { childList: true, subtree: true });
+// Alleen kijken naar #view (niet de hele pagina): voorkomt haperen bij elke kleine wijziging
+{ let carT = 0; const vw = () => document.getElementById('view'); const hook = () => { const v = vw(); if (!v) return setTimeout(hook, 300); new MutationObserver(() => { clearTimeout(carT); carT = setTimeout(() => { if (v.querySelector('.car:not([data-ok])')) carInit(v); }, 120); }).observe(v, { childList: true }); }; hook(); }
 let planTxt = v => '';
 function detailView(v, list) {
   list = (list && list.length) ? list : [v];
