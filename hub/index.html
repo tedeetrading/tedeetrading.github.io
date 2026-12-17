@@ -581,6 +581,25 @@ async function carInit(root) {
 }
 // Alleen kijken naar #view (niet de hele pagina): voorkomt haperen bij elke kleine wijziging
 { let carT = 0; const vw = () => document.getElementById('view'); const hook = () => { const v = vw(); if (!v) return setTimeout(hook, 300); new MutationObserver(() => { clearTimeout(carT); carT = setTimeout(() => { if (v.querySelector('.car:not([data-ok])')) carInit(v); }, 120); }).observe(v, { childList: true }); }; hook(); }
+// ---- YouTube-tab (17-12): eigen planning voor YouTube Shorts (strategie + ingepland + voorstel) ----
+function ytView(all, info, sCard) {
+  const get = k => (info.find(r => r.key === k) || {}).value || '';
+  let plan = []; try { plan = JSON.parse(get('yt_plan') || '[]'); } catch (e) {}
+  const strat = get('yt_strategie');
+  const byId = Object.fromEntries(all.map(x => [x.id, x]));
+  const onYt = all.filter(x => (x.kanalen || '').split(',').includes('youtube') && !/afgekeurd|feedback/i.test(x.status || ''));
+  const items = [...onYt.map(x => ({ x, soort: 'yt' })), ...plan.filter(p => byId[p.id] && !/afgekeurd|feedback/i.test(byId[p.id].status || '')).map(p => ({ x: { ...byId[p.id], datum: p.datum, tijd: p.tijd, kanalen: 'youtube', status: 'voorstel' }, soort: 'voorstel', song: p.song }))]
+    .sort((a, b) => (a.x.datum + a.x.tijd).localeCompare(b.x.datum + b.x.tijd));
+  const planIds = new Set(plan.map(p => p.id));
+  const niet = all.filter(x => !planIds.has(x.id) && !/YouTube Shorts|Carrousel/.test(x.titel || '') && !/^Day #/.test(x.titel || '') && /akkoord|ingepland|live/i.test(x.status || '') && !(x.kanalen || '').includes('youtube'));
+  const k = (v, l) => `<div class="kpi"><div class="kv">${v}</div><div class="kl">${l}</div></div>`;
+  return `<div class="kpis k3">${k(onYt.length, 'Op YouTube ingepland')}${k(items.length - onYt.length, 'Voorstel (wacht op akkoord)')}${k(niet.length, 'Niet voor YouTube')}</div>
+    ${strat ? `<div class="card" style="white-space:pre-wrap;line-height:1.5;margin:0 auto 16px;max-width:900px;padding:14px 16px">${esc(strat)}</div>` : ''}
+    <div class="shead">YouTube Shorts per datum <span class="muted">· geel = al ingepland, "voorstel" = nog niet ingepland</span></div>
+    <div class="sgrid">${items.map(i => sCard(i.x)).join('') || '<p class="muted">Nog niets.</p>'}</div>
+    <details style="max-width:900px;margin:0 auto 16px"><summary class="shead" style="cursor:pointer">Niet voor YouTube (${niet.length}) <span class="muted">· grap heeft niets met muziek te maken; blijft op TikTok/IG/FB</span></summary>
+    <p class="muted">${niet.map(x => esc(x.titel)).join(' · ')}</p></details>`;
+}
 let planTxt = v => '';
 function detailView(v, list) {
   list = (list && list.length) ? list : [v];
@@ -867,7 +886,7 @@ const TABS = {
     let [{ data: vids }, { data: sh }, { data: stats }, { data: dinfo }] = await Promise.all([
       sb.from('hub_videos').select('*').order('datum').order('id'), sb.from('hub_shorts').select('*').order('datum').order('tijd'),
       MODE === 'shorts' ? sb.from('hub_shorts_stats').select('*').order('datum') : Promise.resolve({ data: [] }),
-      MODE === 'shorts' ? sb.from('hub_info').select('key,value').or('key.like.doel_%,key.eq.platforms_shorts') : Promise.resolve({ data: [] })]);
+      MODE === 'shorts' ? sb.from('hub_info').select('key,value').or('key.like.doel_%,key.eq.platforms_shorts,key.like.yt_%') : Promise.resolve({ data: [] })]);
     stats = stats || []; PS = {}; try { PS = JSON.parse(((dinfo || []).find(r => r.key === 'platforms_shorts') || {}).value || '{}'); } catch (e) {} const GI = Object.fromEntries((dinfo || []).filter(r => r.key.startsWith('doel_')).map(r => [r.key, +r.value]));
     const G = { bek: GI.doel_pct_bekeken ?? 70, p3: GI.doel_pct_3s ?? 65, vol: GI.doel_pct_voltooid ?? 40 };
     let SVM = 'lijst'; try { SVM = localStorage.getItem('hubShView') || 'lijst'; } catch (e) {} let GP = 'alles'; try { GP = localStorage.getItem('hubShPlat') || 'alles'; } catch (e) {}
@@ -899,7 +918,7 @@ const TABS = {
       if (F === 'soort:uurmix') return l.filter(x => /uurmix/i.test(x.titel || ''));
       return l; };
     // Feedback/afgekeurd hoort niet in de Shorts-lijst: dat is nog werk en staat in Controle (Berend 17-12)
-    const shAll = (sh || []).filter(x => !/afgekeurd|feedback|controle/i.test(x.status || '')); // alleen goedgekeurd/ingepland/live; de rest staat in Controle vids = applyF(allV); sh = applyF(shAll);
+    const shRaw = sh || []; const shAll = (sh || []).filter(x => !/afgekeurd|feedback|controle/i.test(x.status || '')); // alleen goedgekeurd/ingepland/live; de rest staat in Controle vids = applyF(allV); sh = applyF(shAll);
     const SV = new Set(); if (MODE === 'shorts') { try { const { data: sf } = await sb.storage.from('hub-songs').list('shorts', { limit: 1000 }); (sf || []).forEach(f => { SV.add(f.name); VER['shorts/' + f.name] = (f.metadata && (f.metadata.eTag || f.metadata.lastModified)) || f.updated_at || ''; }); } catch (e) {} }
     const FL = MODE === 'shorts' ? { alles:'Alles', plan:'Ingepland', unplan:'Niet ingepland' } : { nieuw:'Laatst toegevoegd', alles:'Alles', klaar:'Klaar', open:'Nog maken' };
     const SL = { 'soort:song':'Songs', 'soort:set':'Sets', 'soort:uurmix':'Uurmixen' };
@@ -941,7 +960,7 @@ const TABS = {
       </div></div>`; };
     const sCards = (sh||[]).filter(shPlan).map(sCard).join(''), sCardsU = (sh||[]).filter(x => !shPlan(x)).map(sCard).join(''), sCardsN = '';
     const bar = title => `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-        <h2 style="margin:0">${title}</h2><span class="spacer"></span>${MODE === 'shorts' ? `<div class="rvmode" style="margin:0" id="shView"><button class="${SVM !== 'graf' && SVM !== 'dag' ? 'on' : ''}" data-v="lijst">Lijst</button><button class="${SVM === 'dag' ? 'on' : ''}" data-v="dag">Per dag</button><button class="${SVM === 'graf' ? 'on' : ''}" data-v="graf">Grafieken</button></div>` : ''}<div class="tbar" ${MODE === 'shorts' && (SVM === 'graf' || SVM === 'dag') ? 'style="display:none"' : ''}>
+        <h2 style="margin:0">${title}</h2><span class="spacer"></span>${MODE === 'shorts' ? `<div class="rvmode" style="margin:0" id="shView"><button class="${SVM !== 'graf' && SVM !== 'dag' ? 'on' : ''}" data-v="lijst">Lijst</button><button class="${SVM === 'dag' ? 'on' : ''}" data-v="dag">Per dag</button><button class="${SVM === 'graf' ? 'on' : ''}" data-v="graf">Grafieken</button><button class="${SVM === 'yt' ? 'on' : ''}" data-v="yt">YouTube</button></div>` : ''}<div class="tbar" ${MODE === 'shorts' && (SVM === 'graf' || SVM === 'dag' || SVM === 'yt') ? 'style="display:none"' : ''}>
         <button class="btn ghost" id="shiftMin">◀ 1 dag<span class="lg"> eerder</span></button>
         <button class="btn ghost" id="shiftPlus">1 dag<span class="lg"> later</span> ▶</button>
         <span style="position:relative"><button class="btn ghost" id="fBtn">${esc(fLabel)} ▾</button>${fMenu}</span>
@@ -963,14 +982,14 @@ const TABS = {
       : kpi(V, [['Sets', V.filter(v => v.soort !== 'song' && !/uurmix/i.test(v.titel))], ['Uurmixen', V.filter(v => /uurmix/i.test(v.titel))], ['Songs', V.filter(v => v.soort === 'song')]]);
     const note = '<p class="muted">Titel met ↗ = staat op YouTube: klik om hem in Studio te openen. Status wijzigen: klik op het label, typ, Enter. YouTube-ID plakken: via ⋯ achter de regel.</p>';
     $('#view').innerHTML = MODE === 'shorts'
-      ? SVM === 'graf' ? bar('Shorts') + statsView(stats, sh, G, GP) : SVM === 'dag' ? bar('Shorts') + dagView(sh, sCard) : bar('Shorts') + kpiHtml + (F !== 'unplan' ? `<div class="shead">Ingepland <span class="muted">· live of ingepland op de kanalen</span></div><div class="sgrid">${sCards || '<p class="muted">Nog niets ingepland.</p>'}</div>` : '') + (F !== 'plan' ? `<div class="shead">Niet ingepland <span class="muted">· nog niet op de kanalen gezet</span></div><div class="sgrid">${sCardsU || '<p class="muted">Alles is ingepland.</p>'}</div>` : '') + (sCardsN ? `<div class="shead">Nog in te plannen <span class="muted">· nog geen datum, wacht op de drop van de video</span></div><div class="sgrid">${sCardsN}</div>` : '') + '<p class="muted">Klik op ▶ om een short te bekijken. ↻ Details draait de kaart om. Status, YouTube-ID en notitie: klik, typ, Enter.</p>'
+      ? SVM === 'yt' ? bar('Shorts') + ytView(shRaw, dinfo || [], sCard) : SVM === 'graf' ? bar('Shorts') + statsView(stats, sh, G, GP) : SVM === 'dag' ? bar('Shorts') + dagView(sh, sCard) : bar('Shorts') + kpiHtml + (F !== 'unplan' ? `<div class="shead">Ingepland <span class="muted">· live of ingepland op de kanalen</span></div><div class="sgrid">${sCards || '<p class="muted">Nog niets ingepland.</p>'}</div>` : '') + (F !== 'plan' ? `<div class="shead">Niet ingepland <span class="muted">· nog niet op de kanalen gezet</span></div><div class="sgrid">${sCardsU || '<p class="muted">Alles is ingepland.</p>'}</div>` : '') + (sCardsN ? `<div class="shead">Nog in te plannen <span class="muted">· nog geen datum, wacht op de drop van de video</span></div><div class="sgrid">${sCardsN}</div>` : '') + '<p class="muted">Klik op ▶ om een short te bekijken. ↻ Details draait de kaart om. Status, YouTube-ID en notitie: klik, typ, Enter.</p>'
       : bar("Video's: dag 1–60") + kpiHtml + `<table><tr><th class="c-thumb"></th><th>Status</th><th>Drop</th><th style="text-align:center">Kanaal</th><th>Video</th><th>Stijl</th><th>Lengte</th><th style="position:relative;width:60px"><button class="shufbtn" id="shufBtn" title="Shuffle: alles in willekeurige volgorde afspelen"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.9 3.9-1.25-1.67L13.4 6H17V3zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-3.6L5.6 8H3V6zm0 10h2.6l2.15-2.87L9 14.8 7.4 18H3v-2z"/></svg></button></th></tr>${vRows}</table>` + note;
     if (MODE === 'shorts') {
       $('#shView').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { try { localStorage.setItem('hubShView', b.dataset.v); } catch (e) {} TABS.Planning(MODE); });
       $('#view').querySelectorAll('[data-gp]').forEach(b => b.onclick = () => { try { localStorage.setItem('hubShPlat', b.dataset.gp); } catch (e) {} TABS.Planning(MODE); });
       $('#view').querySelectorAll('.sgraf').forEach(b => b.onclick = e => { e.stopPropagation(); const x = (sh || []).find(y => y.id === +b.dataset.gid); if (x) shortStats(x, stats, G); });
       gTip($('#view'));
-      if (SVM === 'graf') return; }
+      if (SVM === 'graf' || SVM === 'yt') return; }
     let selecting = false, sel = [];
     const tabel = MODE === 'shorts' ? 'hub_shorts' : 'hub_videos';
     const upd = () => { $('#swapBtn').textContent = `Omwisselen (${sel.length}/2)`; $('#swapBtn').disabled = sel.length !== 2; };
