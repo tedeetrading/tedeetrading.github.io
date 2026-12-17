@@ -319,6 +319,19 @@
   .bigclose { position:fixed; top:16px; right:20px; width:44px; height:44px; border-radius:50%; border:0; background:#222; color:#fff; font-size:20px; cursor:pointer; }
   .kch { cursor:pointer; } .kch.off { opacity:.22; filter:grayscale(1); }
   .idtag.desc { white-space:pre-wrap; font-size:13px; line-height:1.4; background:#ffffff0d; border-radius:8px; padding:8px; display:block; }
+  .car { position:absolute; inset:0; overflow:hidden; background:#000; }
+  .ctrack { display:flex; width:100%; height:100%; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; }
+  .ctrack::-webkit-scrollbar { display:none; }
+  .ctrack img { flex:0 0 100%; width:100%; height:100%; object-fit:cover; scroll-snap-align:center; }
+  .cnav { position:absolute; top:50%; transform:translateY(-50%); width:34px; height:34px; border-radius:50%; border:0; background:rgba(0,0,0,.45); color:#fff; font-size:22px; line-height:30px; cursor:pointer; }
+  .cprev { left:6px; } .cnext { right:6px; }
+  .cdots { position:absolute; left:0; right:0; bottom:10px; display:flex; justify-content:center; gap:6px; pointer-events:none; }
+  .cdots i { width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,.45); }
+  .cdots i.on { background:#fff; }
+  .ccount { position:absolute; top:8px; right:8px; background:rgba(0,0,0,.55); color:#fff; font-size:12px; padding:2px 8px; border-radius:10px; }
+  .caud { position:absolute; top:8px; left:8px; border:0; border-radius:50%; width:30px; height:30px; background:rgba(0,0,0,.55); color:#fff; cursor:pointer; }
+  .caud.on { background:var(--sun); color:#111; }
+  .rvcar { position:relative; height:78vh; aspect-ratio:9/16; max-width:100%; border-radius:18px; overflow:hidden; background:#000; }
   .svid .sph { color:var(--dim); font-size:13px; text-align:center; padding:12px; }
   .svid .splay { position:absolute; width:64px; height:64px; border-radius:50%; border:0; background:rgba(255,196,46,.92); color:#111; font-size:26px; cursor:pointer; }
   .svid .sdate { position:absolute; top:10px; left:10px; background:rgba(0,0,0,.6); padding:2px 8px; border-radius:999px; font-size:12px; }
@@ -536,6 +549,27 @@ async function signed(path) {
   if (error) throw error;
   const u = data.signedUrl + (VER[path] ? '&v=' + encodeURIComponent(VER[path]) : ''); urlCache.set(path, { url: u, ver: VER[path] || '', until: Date.now() + 6.5 * 864e5 }); urlSave(); return u;
 }
+// ---- Carrousel (17-12): fotopost zoals op TikTok/Instagram — swipen met puntjes, geen video ----
+const carN = id => { let n = 0; while (('shorts/' + id + '_c' + (n + 1) + '.jpg') in VER) n++; return n; };
+const carHtml = (id, n) => `<div class="car" data-cid="${id}" data-n="${n}"><div class="ctrack">${Array.from({ length: n }, (_, i) => `<img data-p="shorts/${id}_c${i + 1}.jpg" alt="">`).join('')}</div>
+  <button class="cnav cprev" title="Vorige">‹</button><button class="cnav cnext" title="Volgende">›</button>
+  <div class="cdots">${Array.from({ length: n }, (_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>
+  ${('shorts/' + id + '_audio.m4a') in VER ? '<button class="caud" title="Muziek aan/uit">♫</button>' : ''}<span class="ccount">1/${n}</span></div>`;
+async function carInit(root) {
+  for (const c of root.querySelectorAll('.car:not([data-ok])')) {
+    c.dataset.ok = 1; const id = c.dataset.cid, n = +c.dataset.n, tr = c.querySelector('.ctrack'), imgs = [...tr.querySelectorAll('img')];
+    const U = await signedMany(imgs.map(i => i.dataset.p)); imgs.forEach(i => i.src = U[i.dataset.p] || '');
+    const go = k => tr.scrollTo({ left: Math.max(0, Math.min(n - 1, k)) * tr.clientWidth, behavior: 'smooth' });
+    const at = () => Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
+    c.querySelector('.cprev').onclick = e => { e.stopPropagation(); go(at() - 1); };
+    c.querySelector('.cnext').onclick = e => { e.stopPropagation(); go(at() + 1); };
+    tr.onscroll = () => { const k = at(); c.querySelectorAll('.cdots i').forEach((d, j) => d.classList.toggle('on', j === k)); c.querySelector('.ccount').textContent = (k + 1) + '/' + n; };
+    const ab = c.querySelector('.caud'); if (ab) { let a = null; ab.onclick = async e => { e.stopPropagation();
+      if (!a) { a = new Audio(await signed('shorts/' + id + '_audio.m4a')); a.loop = true; }
+      if (a.paused) { a.play(); ab.classList.add('on'); } else { a.pause(); ab.classList.remove('on'); } }; }
+  }
+}
+new MutationObserver(() => { const v = document.getElementById('view'); if (v && v.querySelector('.car:not([data-ok])')) carInit(v); }).observe(document.body, { childList: true, subtree: true });
 let planTxt = v => '';
 function detailView(v, list) {
   list = (list && list.length) ? list : [v];
@@ -877,9 +911,9 @@ const TABS = {
       `<tr data-id="${x.id}" class="${d===today?'today':''}"><td class="c-date ${d===today?'b':''}">${nlDatum(d)}${d===today?' (vandaag)':''}</td>
         <td class="c-len">${esc(x.tijd)}</td>${kanaalCell('short')}<td class="c-video"><div class="vrow">${titleCell('hub_shorts', x)}</div></td><td class="c-status">${shStatus('hub_shorts', x)}</td>${moreCell('hub_shorts', x, {kanaal: kanalen('short').join(', '), lenLabel:'Tijd', len: x.tijd})}</tr>`);
     const shPlan = x => /live|ingepland/i.test(x.status || '');
-    const sCard = x => { const d = x.datum, has = SV.has(x.id + '.mp4'), m = esc(JSON.stringify({id:x.id}));
+    const sCard = x => { const d = x.datum, cn = carN(x.id), has = !cn && SV.has(x.id + '.mp4'), m = esc(JSON.stringify({id:x.id}));
       return `<div class="scard ${d===today?'today':''}" data-id="${x.id}"><div class="flip">
-        <div class="sface fr"><div class="svid" ${has ? `data-vid="shorts/${x.id}.mp4"${SV.has(x.id + '.jpg') ? ` data-poster="shorts/${x.id}.jpg"` : ''}` : ''}>${has ? '<button class="splay" title="Afspelen">▶</button>' : '<div class="sph">Nog geen video</div>'}
+        <div class="sface fr"><div class="svid" ${has ? `data-vid="shorts/${x.id}.mp4"${SV.has(x.id + '.jpg') ? ` data-poster="shorts/${x.id}.jpg"` : ''}` : ''}>${cn ? carHtml(x.id, cn) : has ? '<button class="splay" title="Afspelen">▶</button>' : '<div class="sph">Nog geen video</div>'}
           <span class="sdate">${d ? nlDatum(d) + ' · ' + esc(x.tijd||'') : 'Nog geen datum'}</span></div>
           <div class="sinfo">${titleCell('hub_shorts', x)}</div>
           <div class="sbar"><span style="display:flex;align-items:center;gap:10px">${shStatus('hub_shorts', x)}${pBadges(x)}${'' && `<span class="icons" style="display:inline-flex;gap:4px">${['TikTok','YouTube','Facebook','Instagram'].filter(k => (x.kanalen ?? 'youtube,tiktok,instagram,facebook').split(',').includes(k.toLowerCase())).map(k => `<span title="${k === 'YouTube' ? 'YouTube Shorts' : k}" class="ic">${ICON[k]}</span>`).join('')}</span>`}</span><span style="display:inline-flex;gap:6px">${stats.some(r => r.short_id === x.id) ? `<button class="sflip sgraf" data-gid="${x.id}" title="Grafieken van deze short">Grafieken</button>` : ''}<button class="sflip" title="Omdraaien: details">↻ Details</button></span></div></div>
@@ -1171,7 +1205,7 @@ const TABS = {
       $('#view').innerHTML = `<h2>Controle <span class="muted" style="font-size:15px;font-weight:400">${L.length} te controleren</span></h2>
       <div class="rv"><div>
         ${isShort(it) ? `<div class="rvmode">${[['orig','Los'],['tiktok','TikTok'],['yt','Shorts'],['fb','Facebook'],['ig','Instagram']].map(([k,l]) => `<button class="${k===rvm?'on':''}" data-m="${k}" ${['yt','fb','ig'].includes(k) ? 'disabled title="Volgt: wacht op echte screenshot van de app" style="opacity:.35;cursor:not-allowed"' : ''}>${l}</button>`).join('')}</div>` : ''}
-        ${isShort(it) && rvm !== 'orig' ? `<div class="ph"><video id="rvv" ${it.sid ? '' : `src="review/${encodeURI(it.file)}"`} loop playsinline preload="metadata"></video>${phoneUI(rvm, it)}</div>`
+        ${it.sid && carN(it.sid) ? `<div class="rvcar">${carHtml(it.sid, carN(it.sid))}</div>` : isShort(it) && rvm !== 'orig' ? `<div class="ph"><video id="rvv" ${it.sid ? '' : `src="review/${encodeURI(it.file)}"`} loop playsinline preload="metadata"></video>${phoneUI(rvm, it)}</div>`
           : `<video id="rvv" ${it.sid ? '' : `src="review/${encodeURI(it.file)}"`} controls loop playsinline preload="metadata"></video>`}
       </div><div>
         <div class="muted">${isShort(it) ? 'Short' : 'Video'} · ${idx+1} / ${L.length} · <span class="dot ${stat(it.file)}" style="display:inline-block"></span> ${lab[stat(it.file)]}</div>
