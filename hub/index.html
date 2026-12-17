@@ -84,6 +84,7 @@
   .icons { display:inline-flex; align-items:center; gap:5px; }
   .ic { display:inline-flex; align-items:center; }
   .pbs { display:inline-flex; gap:4px; flex-wrap:wrap; }
+  .sbadges { padding:0 12px; min-height:22px; } .sbadges .pbs { flex-wrap:nowrap; }
   .pb { display:inline-flex; align-items:center; gap:3px; font-size:11px; font-weight:600; padding:2px 6px; border-radius:10px; white-space:nowrap; }
   .pb .ic svg { width:12px; height:12px; }
   .pb.ok { background:rgba(70,200,120,.16); color:#5fd38d; }
@@ -896,7 +897,8 @@ const TABS = {
       if (F === 'soort:set') return l.filter(x => x.soort !== 'song' && !/uurmix/i.test(x.titel || ''));
       if (F === 'soort:uurmix') return l.filter(x => /uurmix/i.test(x.titel || ''));
       return l; };
-    const shAll = sh || []; vids = applyF(allV); sh = applyF(sh || []);
+    // Feedback/afgekeurd hoort niet in de Shorts-lijst: dat is nog werk en staat in Controle (Berend 17-12)
+    const shAll = (sh || []).filter(x => !/afgekeurd|feedback/i.test(x.status || '')); vids = applyF(allV); sh = applyF(shAll);
     const SV = new Set(); if (MODE === 'shorts') { try { const { data: sf } = await sb.storage.from('hub-songs').list('shorts', { limit: 1000 }); (sf || []).forEach(f => { SV.add(f.name); VER['shorts/' + f.name] = (f.metadata && (f.metadata.eTag || f.metadata.lastModified)) || f.updated_at || ''; }); } catch (e) {} }
     const FL = MODE === 'shorts' ? { alles:'Alles', plan:'Ingepland', unplan:'Niet ingepland' } : { nieuw:'Laatst toegevoegd', alles:'Alles', klaar:'Klaar', open:'Nog maken' };
     const SL = { 'soort:song':'Songs', 'soort:set':'Sets', 'soort:uurmix':'Uurmixen' };
@@ -924,8 +926,8 @@ const TABS = {
       return `<div class="scard ${d===today?'today':''}" data-id="${x.id}"><div class="flip">
         <div class="sface fr"><div class="svid" ${has ? `data-vid="shorts/${x.id}.mp4"${SV.has(x.id + '.jpg') ? ` data-poster="shorts/${x.id}.jpg"` : ''}` : ''}>${cn ? carHtml(x.id, cn) : has ? '<button class="splay" title="Afspelen">▶</button>' : '<div class="sph">Nog geen video</div>'}
           <span class="sdate">${d ? nlDatum(d) + ' · ' + esc(x.tijd||'') : 'Nog geen datum'}</span></div>
-          <div class="sinfo">${titleCell('hub_shorts', x)}</div>
-          <div class="sbar"><span style="display:flex;align-items:center;gap:10px">${shStatus('hub_shorts', x)}${pBadges(x)}${'' && `<span class="icons" style="display:inline-flex;gap:4px">${['TikTok','YouTube','Facebook','Instagram'].filter(k => (x.kanalen ?? 'youtube,tiktok,instagram,facebook').split(',').includes(k.toLowerCase())).map(k => `<span title="${k === 'YouTube' ? 'YouTube Shorts' : k}" class="ic">${ICON[k]}</span>`).join('')}</span>`}</span><span style="display:inline-flex;gap:6px">${stats.some(r => r.short_id === x.id) ? `<button class="sflip sgraf" data-gid="${x.id}" title="Grafieken van deze short">Grafieken</button>` : ''}<button class="sflip" title="Omdraaien: details">↻ Details</button></span></div></div>
+          <div class="sinfo">${titleCell('hub_shorts', x)}</div><div class="sbadges">${pBadges(x)}</div>
+          <div class="sbar"><span style="display:flex;align-items:center;gap:10px">${shStatus('hub_shorts', x)}${'' && `<span class="icons" style="display:inline-flex;gap:4px">${['TikTok','YouTube','Facebook','Instagram'].filter(k => (x.kanalen ?? 'youtube,tiktok,instagram,facebook').split(',').includes(k.toLowerCase())).map(k => `<span title="${k === 'YouTube' ? 'YouTube Shorts' : k}" class="ic">${ICON[k]}</span>`).join('')}</span>`}</span><span style="display:inline-flex;gap:6px">${stats.some(r => r.short_id === x.id) ? `<button class="sflip sgraf" data-gid="${x.id}" title="Grafieken van deze short">Grafieken</button>` : ''}<button class="sflip" title="Omdraaien: details">↻ Details</button></span></div></div>
         <div class="sface bk"><div style="font-weight:700;color:var(--sun)">${esc(x.titel||'')}</div>
           <div class="row"><span class="muted">Gepland</span><span>${d ? nlDatum(d) + (d===today?' (vandaag)':'') + ' · ' + esc(x.tijd||'') : 'Nog geen datum'}</span></div>
           <div class="row"><span class="muted">Status</span>${shStatus('hub_shorts', x)}</div>
