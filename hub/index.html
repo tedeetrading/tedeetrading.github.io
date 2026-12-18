@@ -341,6 +341,7 @@
   .svid .splay { position:absolute; width:64px; height:64px; border-radius:50%; border:0; background:rgba(255,196,46,.92); color:#111; font-size:26px; cursor:pointer; }
   .svid .sdate { position:absolute; top:10px; left:10px; background:rgba(0,0,0,.6); padding:2px 8px; border-radius:999px; font-size:12px; }
   .sinfo { padding:10px 12px 4px; font-weight:600; }
+  .sph.sref { color:var(--sun); font-size:22px; font-weight:800; text-align:center; }
   .sbar { display:flex; align-items:center; justify-content:space-between; padding:8px 12px 12px; gap:8px; }
   .sflip { background:none; border:1px solid var(--line); color:var(--txt); border-radius:999px; padding:4px 10px; cursor:pointer; font-size:13px; white-space:nowrap; }
   .sbar .sgraf { padding:4px 8px; }
@@ -946,9 +947,10 @@ const TABS = {
       `<tr data-id="${x.id}" class="${d===today?'today':''}"><td class="c-date ${d===today?'b':''}">${nlDatum(d)}${d===today?' (vandaag)':''}</td>
         <td class="c-len">${esc(x.tijd)}</td>${kanaalCell('short')}<td class="c-video"><div class="vrow">${titleCell('hub_shorts', x)}</div></td><td class="c-status">${shStatus('hub_shorts', x)}</td>${moreCell('hub_shorts', x, {kanaal: kanalen('short').join(', '), lenLabel:'Tijd', len: x.tijd})}</tr>`);
     const shPlan = x => /live|ingepland/i.test(x.status || '');
+    const isLyrPh = x => /nog maken/i.test(x.status || '') && /^Lyrics video 0\d/i.test(x.titel || ''); // lege plek voor een nog te maken lyrics video (Berend 18-12)
     const sCard = x => { const d = x.datum, cn = carN(x.id), has = !cn && SV.has(x.id + '.mp4'), m = esc(JSON.stringify({id:x.id}));
       return `<div class="scard ${d===today?'today':''}" data-id="${x.id}"><div class="flip">
-        <div class="sface fr"><div class="svid" ${has ? `data-vid="shorts/${x.id}.mp4"${SV.has(x.id + '.jpg') ? ` data-poster="shorts/${x.id}.jpg"` : ''}` : ''}>${cn ? carHtml(x.id, cn) : has ? '<button class="splay" title="Afspelen">▶</button>' : '<div class="sph">Nog geen video</div>'}
+        <div class="sface fr"><div class="svid" ${has ? `data-vid="shorts/${x.id}.mp4"${SV.has(x.id + '.jpg') ? ` data-poster="shorts/${x.id}.jpg"` : ''}` : ''}>${cn ? carHtml(x.id, cn) : has ? '<button class="splay" title="Afspelen">▶</button>' : isLyrPh(x) ? `<div class="sph sref">${esc((x.titel || '').match(/^Lyrics video 0\d/i)[0])}</div>` : '<div class="sph">Nog geen video</div>'}
           <span class="sdate">${d ? nlDatum(d) + ' · ' + esc(x.tijd||'') : 'Nog geen datum'}</span></div>
           <div class="sinfo">${titleCell('hub_shorts', x)}</div><div class="sbadges">${pBadges(x)}</div>
           <div class="sbar"><span style="display:flex;align-items:center;gap:10px">${shStatus('hub_shorts', x)}${'' && `<span class="icons" style="display:inline-flex;gap:4px">${['TikTok','YouTube','Facebook','Instagram'].filter(k => (x.kanalen ?? 'youtube,tiktok,instagram,facebook').split(',').includes(k.toLowerCase())).map(k => `<span title="${k === 'YouTube' ? 'YouTube Shorts' : k}" class="ic">${ICON[k]}</span>`).join('')}</span>`}</span><span style="display:inline-flex;gap:6px">${stats.some(r => r.short_id === x.id) ? `<button class="sflip sgraf" data-gid="${x.id}" title="Grafieken van deze short">Grafieken</button>` : ''}<button class="sflip" title="Omdraaien: details">↻ Details</button></span></div></div>
@@ -962,7 +964,7 @@ const TABS = {
           ${(x.kanalen ?? 'youtube').includes('youtube') ? (x.youtube_id ? `<div class="morebtns"><a class="btn ghost" href="https://youtube.com/shorts/${x.youtube_id}" target="_blank" rel="noopener">Bekijk op YouTube</a></div>` : `<div class="row"><span class="muted">YouTube-ID</span><span data-t="hub_shorts" data-m="${m}" data-f="youtube_id" data-ph="(plakken)" class="idtag">${esc(x.youtube_id||'')}</span></div>`) : ''}
           <div style="flex:1"></div><div class="sbar" style="padding:0">${has ? '<span></span>' : '<span class="muted">Nog geen video</span>'}<button class="sflip">↻ Terug</button></div></div>
       </div></div>`; };
-    const sCards = (sh||[]).filter(shPlan).map(sCard).join(''), sCardsU = (sh||[]).filter(x => !shPlan(x)).map(sCard).join(''), sCardsN = '';
+    const sCards = (sh||[]).filter(x => shPlan(x) || isLyrPh(x)).sort((a, b) => ((a.datum||'') + (a.tijd||'')).localeCompare((b.datum||'') + (b.tijd||''))).map(sCard).join(''), sCardsU = (sh||[]).filter(x => !shPlan(x) && !isLyrPh(x)).map(sCard).join(''), sCardsN = '';
     const bar = title => `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
         <h2 style="margin:0">${title}</h2><span class="spacer"></span>${MODE === 'shorts' ? `<div class="rvmode" style="margin:0" id="shView"><button class="${SVM !== 'graf' && SVM !== 'dag' ? 'on' : ''}" data-v="lijst">Lijst</button><button class="${SVM === 'dag' ? 'on' : ''}" data-v="dag">Per dag</button><button class="${SVM === 'graf' ? 'on' : ''}" data-v="graf">Grafieken</button><button class="${SVM === 'yt' ? 'on' : ''}" data-v="yt">YouTube</button></div>` : ''}<div class="tbar" ${MODE === 'shorts' && (SVM === 'graf' || SVM === 'dag' || SVM === 'yt') ? 'style="display:none"' : ''}>
         <button class="btn ghost" id="shiftMin">◀ 1 dag<span class="lg"> eerder</span></button>
