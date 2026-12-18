@@ -804,19 +804,21 @@ const pHas = (x, p) => (x.kanalen || '').split(',').includes(p); // dit kanaal h
 const pOk = (x, p) => { if (PS[x.id] && PS[x.id][p]) { const v = PS[x.id][p]; return v === 'ingepland' || v === 'live'; } return pHas(x, p) && /live|ingepland/i.test(x.status || ''); };
 const pLbl = v => v === 'live' ? 'live' : v === 'ingepland' ? 'ingepland' : 'nog niet';
 const pBadges = x => `<span class="pbs">${PK.filter(([p]) => pHas(x, p)).map(([p, n]) => `<span class="pb ${pOk(x, p) ? 'ok' : 'no'}" title="${n}: ${pOk(x, p) ? (/live/i.test(x.status || '') ? 'live' : 'ingepland') : 'nog niet ingepland'}"><span class="ic">${ICON[n]}</span>${pOk(x, p) ? '✓' : '✗'}</span>`).join('')}</span>`;
+const isPh = x => !!x.datum && x.datum < '2099-01-01' && /nog maken|feedback/i.test(x.status || ''); // lege plek in de planning (Berend 18-12)
+const isLyrX = x => pHas(x, 'youtube') || /^Lyrics video 0\d/i.test(x.titel || '');
+let REF = {}; const buildRef = l => { REF = {}; const by = {}; (l || []).forEach(x => { if (x.datum) (by[x.datum] ||= []).push(x); }); Object.values(by).forEach(a => { const n = { l: 0, o: 0 }; a.sort((p, q) => String(p.tijd).localeCompare(String(q.tijd))).forEach(x => { const c = isLyrX(x) ? 'l' : 'o'; n[c]++; REF[x.id] = (c === 'l' ? 'Lyrics video ' : 'Overig video ') + String(n[c]).padStart(2, '0'); }); }); };
 function dagView(shorts, card) {
-  const typ = x => { const T = x.titel || ''; if (/^Day/.test(T)) return ['d', 'Day-serie']; if (/^Top 5|^Echt/.test(T)) return ['e', 'Echte mensen']; const n = +(T.match(/^Viraal (\d+)/) || [])[1]; return n && n < 65 ? ['f', 'Figuur'] : ['e', 'Echte mensen']; };
   const today = new Date().toISOString().slice(0, 10);
-  const L = (shorts || []).filter(x => x.datum && x.datum >= today && x.datum < '2099-01-01' && (x.kanalen || '') && !/afgekeurd|feedback/i.test(x.status || ''));
+  const L = (shorts || []).filter(x => x.datum && x.datum >= today && x.datum < '2099-01-01' && (x.kanalen || '') && !/afgekeurd/i.test(x.status || ''));
   const byD = {}; L.forEach(x => (byD[x.datum] ||= []).push(x));
   const ds = Object.keys(byD).sort(); if (!ds.length) return '<p class="muted">Nog niets gepland.</p>';
   const okUntil = {}; PK.forEach(([p]) => { let last = null; for (const k of ds) { const m = byD[k].filter(x => pHas(x, p)); if (!m.length) continue; if (m.every(x => pOk(x, p))) last = k; else break; } okUntil[p] = last; });
   const top = `<div class="psum"><b>Planning per kanaal</b>${PK.map(([p, n]) => `<span class="pb ${okUntil[p] ? 'ok' : 'no'}"><span class="ic">${ICON[n]}</span>${n}: ${okUntil[p] ? 'in orde t/m ' + nlDatum(okUntil[p]) : 'nog niets ingepland'}</span>`).join('')}</div>`;
   const out = []; for (let d = new Date(ds[0] + 'T12:00:00Z'); d.toISOString().slice(0, 10) <= ds[ds.length - 1]; d = new Date(d.getTime() + 864e5)) {
     const k = d.toISOString().slice(0, 10), it = (byD[k] || []).sort((a, b) => String(a.tijd).localeCompare(String(b.tijd)));
-    const has = c => it.some(x => typ(x)[0] === c);
-    const rows = `<div class="dlab">${it.map(x => { const [c, l] = typ(x); return `<span><b>${esc(String(x.tijd || '').slice(0, 5))}</b> <span class="dtype ${c}">${l}</span></span>`; }).join('')}</div><div class="sgrid">${it.map(card).join('')}</div>`;
-    const miss = [!has('f') ? 'geen figuur' : '', !has('e') ? 'geen echte mensen' : ''].filter(Boolean);
+    const nr = { l: 0, o: 0 }; const ref = it.map(x => { const c = isLyrX(x) ? 'l' : 'o'; nr[c]++; return [c === 'l' ? 'd' : 'e', (c === 'l' ? 'Lyrics video ' : 'Overig video ') + String(nr[c]).padStart(2, '0')]; });
+    const rows = `<div class="dlab">${it.map((x, i) => { const [c, l] = ref[i]; return `<span><b>${esc(String(x.tijd || '').slice(0, 5))}</b> <span class="dtype ${c}">${l}</span></span>`; }).join('')}</div><div class="sgrid">${it.map(card).join('')}</div>`;
+    const miss = [];
     const pday = it.length ? `<div class="pday">${PK.map(([p, n]) => { const m = it.filter(x => pHas(x, p)); if (!m.length) return ''; const c = m.filter(x => pOk(x, p)).length; return `<span class="pb ${c === m.length ? 'ok' : 'no'}" title="${n}: ${c} van ${m.length} ingepland"><span class="ic">${ICON[n]}</span>${c}/${m.length}</span>`; }).join('')}</div>` : '';
     out.push(`<div class="dday ${k === today ? 'today' : ''}"><h3>${nlDatum(k)}<span>${it.length} short${it.length === 1 ? '' : 's'}</span></h3>${pday}${rows}${miss.length ? `<div class="dmiss">Nog leeg: ${miss.join(' · ')}</div>` : ''}</div>`); }
   return top + `<div class="dwrap">${out.join('')}</div>`;
@@ -913,7 +915,7 @@ const TABS = {
         return [...l].sort((a, b) => { if (has(a) !== has(b)) return has(a) ? -1 : 1;
           if (!has(a)) return (dagNr[a.id] || 0) - (dagNr[b.id] || 0);
           const A = upl[a.audio] || '', B = upl[b.audio] || ''; return A !== B ? (A < B ? 1 : -1) : (b.id - a.id); }); }
-      if (MODE === 'shorts') { const pl = x => /live|ingepland/i.test(x.status || '') || (/nog maken/i.test(x.status || '') && /^Lyrics video 0\d/i.test(x.titel || ''));
+      if (MODE === 'shorts') { const pl = x => /live|ingepland/i.test(x.status || '') || isPh(x);
         if (F === 'plan') return l.filter(pl); if (F === 'unplan') return l.filter(x => !pl(x)); return l; }
       if (F === 'klaar') return l.filter(x => isKl(x.status));
       if (F === 'open') return l.filter(x => !isKl(x.status));
@@ -923,8 +925,8 @@ const TABS = {
       if (F === 'soort:uurmix') return l.filter(x => /uurmix/i.test(x.titel || ''));
       return l; };
     // Feedback/afgekeurd hoort niet in de Shorts-lijst: dat is nog werk en staat in Controle (Berend 17-12)
-    const shRaw = sh || []; const vandaagNL = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' }); const shAll = (sh || []).filter(x => !/afgekeurd|feedback|controle|samengevoegd/i.test(x.status || '') && !(x.datum && (x.datum < vandaagNL || (x.datum === vandaagNL && /live/i.test(x.status || ''))))); // al gepost = uit beeld (Berend 17-12), niets verwijderd; alleen goedgekeurd/ingepland/live, de rest staat in Controle
-    vids = applyF(allV); sh = applyF(shAll);
+    const shRaw = sh || []; const vandaagNL = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' }); const shAll = (sh || []).filter(x => !/afgekeurd|controle|samengevoegd/i.test(x.status || '') && (!/feedback/i.test(x.status || '') || isPh(x)) && !(x.datum && (x.datum < vandaagNL || (x.datum === vandaagNL && /live/i.test(x.status || ''))))); // al gepost = uit beeld (Berend 17-12), niets verwijderd; alleen goedgekeurd/ingepland/live, de rest staat in Controle
+    buildRef(shAll); vids = applyF(allV); sh = applyF(shAll);
     const SV = new Set(); if (MODE === 'shorts') { try { const { data: sf } = await sb.storage.from('hub-songs').list('shorts', { limit: 1000 }); (sf || []).forEach(f => { SV.add(f.name); VER['shorts/' + f.name] = (f.metadata && (f.metadata.eTag || f.metadata.lastModified)) || f.updated_at || ''; }); } catch (e) {} }
     const FL = MODE === 'shorts' ? { alles:'Alles', plan:'Ingepland', unplan:'Niet ingepland' } : { nieuw:'Laatst toegevoegd', alles:'Alles', klaar:'Klaar', open:'Nog maken' };
     const SL = { 'soort:song':'Songs', 'soort:set':'Sets', 'soort:uurmix':'Uurmixen' };
@@ -948,10 +950,10 @@ const TABS = {
       `<tr data-id="${x.id}" class="${d===today?'today':''}"><td class="c-date ${d===today?'b':''}">${nlDatum(d)}${d===today?' (vandaag)':''}</td>
         <td class="c-len">${esc(x.tijd)}</td>${kanaalCell('short')}<td class="c-video"><div class="vrow">${titleCell('hub_shorts', x)}</div></td><td class="c-status">${shStatus('hub_shorts', x)}</td>${moreCell('hub_shorts', x, {kanaal: kanalen('short').join(', '), lenLabel:'Tijd', len: x.tijd})}</tr>`);
     const shPlan = x => /live|ingepland/i.test(x.status || '');
-    const isLyrPh = x => /nog maken/i.test(x.status || '') && /^Lyrics video 0\d/i.test(x.titel || ''); // lege plek voor een nog te maken lyrics video (Berend 18-12)
-    const sCard = x => { const d = x.datum, cn = carN(x.id), has = !cn && SV.has(x.id + '.mp4'), m = esc(JSON.stringify({id:x.id}));
+    const isLyrPh = isPh;
+    const sCard = x => { const d = x.datum, cn = carN(x.id), has = !cn && !isPh(x) && SV.has(x.id + '.mp4'), m = esc(JSON.stringify({id:x.id}));
       return `<div class="scard ${d===today?'today':''}" data-id="${x.id}"><div class="flip">
-        <div class="sface fr"><div class="svid" ${has ? `data-vid="shorts/${x.id}.mp4"${SV.has(x.id + '.jpg') ? ` data-poster="shorts/${x.id}.jpg"` : ''}` : ''}>${cn ? carHtml(x.id, cn) : has ? '<button class="splay" title="Afspelen">▶</button>' : isLyrPh(x) ? `<div class="sph sref">${esc((x.titel || '').match(/^Lyrics video 0\d/i)[0])}</div>` : '<div class="sph">Nog geen video</div>'}
+        <div class="sface fr"><div class="svid" ${has ? `data-vid="shorts/${x.id}.mp4"${SV.has(x.id + '.jpg') ? ` data-poster="shorts/${x.id}.jpg"` : ''}` : ''}>${isLyrPh(x) ? `<div class="sph sref">${esc(REF[x.id] || '')}</div>` : cn ? carHtml(x.id, cn) : has ? '<button class="splay" title="Afspelen">▶</button>' : '<div class="sph">Nog geen video</div>'}
           <span class="sdate">${d ? nlDatum(d) + ' · ' + esc(x.tijd||'') : 'Nog geen datum'}</span></div>
           <div class="sinfo">${titleCell('hub_shorts', x)}</div><div class="sbadges">${pBadges(x)}</div>
           <div class="sbar"><span style="display:flex;align-items:center;gap:10px">${shStatus('hub_shorts', x)}${'' && `<span class="icons" style="display:inline-flex;gap:4px">${['TikTok','YouTube','Facebook','Instagram'].filter(k => (x.kanalen ?? 'youtube,tiktok,instagram,facebook').split(',').includes(k.toLowerCase())).map(k => `<span title="${k === 'YouTube' ? 'YouTube Shorts' : k}" class="ic">${ICON[k]}</span>`).join('')}</span>`}</span><span style="display:inline-flex;gap:6px">${stats.some(r => r.short_id === x.id) ? `<button class="sflip sgraf" data-gid="${x.id}" title="Grafieken van deze short">Grafieken</button>` : ''}<button class="sflip" title="Omdraaien: details">↻ Details</button></span></div></div>
