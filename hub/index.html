@@ -341,6 +341,7 @@
   .svid .splay { position:absolute; width:64px; height:64px; border-radius:50%; border:0; background:rgba(255,196,46,.92); color:#111; font-size:26px; cursor:pointer; }
   .svid .sdate { position:absolute; top:10px; left:10px; background:rgba(0,0,0,.6); padding:2px 8px; border-radius:999px; font-size:12px; }
   .sinfo { padding:10px 12px 4px; font-weight:600; }
+  .sgrid .scard .sinfo { min-height:4.4em; }
   .sph.sref { color:var(--sun); font-size:22px; font-weight:800; text-align:center; }
   .sbar { display:flex; align-items:center; justify-content:space-between; padding:8px 12px 12px; gap:8px; }
   .sflip { background:none; border:1px solid var(--line); color:var(--txt); border-radius:999px; padding:4px 10px; cursor:pointer; font-size:13px; white-space:nowrap; }
@@ -912,7 +913,7 @@ const TABS = {
         return [...l].sort((a, b) => { if (has(a) !== has(b)) return has(a) ? -1 : 1;
           if (!has(a)) return (dagNr[a.id] || 0) - (dagNr[b.id] || 0);
           const A = upl[a.audio] || '', B = upl[b.audio] || ''; return A !== B ? (A < B ? 1 : -1) : (b.id - a.id); }); }
-      if (MODE === 'shorts') { const pl = x => /live|ingepland/i.test(x.status || '');
+      if (MODE === 'shorts') { const pl = x => /live|ingepland/i.test(x.status || '') || (/nog maken/i.test(x.status || '') && /^Lyrics video 0\d/i.test(x.titel || ''));
         if (F === 'plan') return l.filter(pl); if (F === 'unplan') return l.filter(x => !pl(x)); return l; }
       if (F === 'klaar') return l.filter(x => isKl(x.status));
       if (F === 'open') return l.filter(x => !isKl(x.status));
