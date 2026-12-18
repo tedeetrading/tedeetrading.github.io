@@ -593,7 +593,7 @@ function ytView(all, info, sCard) {
       <span class="sdate">${nlDatum(c.datum)} · ${esc(c.tijd)}</span></div><div class="sinfo"><span class="muted">${esc(c.label)}</span></div></div></div></div>`;
   const cell = c => c.id && byId[c.id] ? sCard({ ...byId[c.id], datum: c.datum, tijd: c.tijd }) : ph(c);
   const rows = (st.rows || []).map(r => `<div class="ytsong"><div class="shead">${esc(r.song)} <span class="muted">· release ${nlDatum(r.release)} · shorts ${nlDatum(r.cells[0].datum)} t/m ${nlDatum(r.cells[r.cells.length - 1].datum)}</span></div>
-      <div class="ytrow">${r.cells.map(cell).join('')}</div></div>`).join('');
+      <div class="ytrow">${[...r.cells].sort((x, y) => (x.datum + x.tijd).localeCompare(y.datum + y.tijd)).map(cell).join('')}</div></div>`).join('');
   const ex = st.extra || [];
   const extra = ex.length ? `<div class="ytsong"><div class="shead">Extra plekken <span class="muted">· grappige shorts waarvan de grap over muziek gaat</span></div><div class="ytrow">${ex.map(e => cell({ ...e, label: 'Extra' })).join('')}</div></div>` : '';
   const n = (st.rows || []).reduce((a, r) => a + r.cells.length, 0) + ex.length, klaar = (st.rows || []).reduce((a, r) => a + r.cells.filter(c => c.id).length, 0) + ex.filter(e => e.id).length;
