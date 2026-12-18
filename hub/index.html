@@ -901,8 +901,8 @@ const TABS = {
     const isPlanV = v => !isLiveV(v) && (v.ingepland ?? (v.soort === 'song')); // sets/uurmixen nog niet ingepland (Berend 12-12); slepen bepaalt ingepland + volgorde
     const ordNP = (a, b) => ((a.soort === 'song' ? 0 : 1) - (b.soort === 'song' ? 0 : 1)) || String(b.created_at || '').localeCompare(String(a.created_at || '')) || b.id - a.id; // niet ingepland: nieuwste song bovenaan
     const ord = (a, b) => (a.volgorde ?? 1e9) - (b.volgorde ?? 1e9) || String(a.datum).localeCompare(String(b.datum)) || a.id - b.id;
-    { const lv = allV.filter(isLiveV), pl = allV.filter(isPlanV).sort(ord), np = allV.filter(v => !isLiveV(v) && !isPlanV(v)).sort(ordNP); allV.splice(0, allV.length, ...lv, ...pl, ...np); }
-    const dagNr = {}; allV.filter(isPlanV).forEach((v, i) => dagNr[v.id] = i + 1); planTxt = v => isLiveV(v) ? `Live sinds ${nlDatum(v.live_datum || v.datum)}` : isPlanV(v) ? `Drop ${dropDag(dagNr[v.id])} · 18:00` : 'Nog niet ingepland'; // dag 1..60 = volgorde van de ingeplande songs (live en sets tellen niet mee)
+    { const lv = allV.filter(isLiveV).sort((a, b) => String(a.live_datum || a.datum).localeCompare(String(b.live_datum || b.datum))), pl = allV.filter(isPlanV).sort(ord), np = allV.filter(v => !isLiveV(v) && !isPlanV(v)).sort(ordNP); allV.splice(0, allV.length, ...lv, ...pl, ...np); }
+    const dagNr = {}; const liveNa = allV.filter(v => isLiveV(v) && (v.live_datum || '') > PLAN_START).length; allV.filter(isPlanV).forEach((v, i) => dagNr[v.id] = liveNa + i + 1); // al gedropte songs (live na PLAN_START) houden hun dropdag, zodat de rest niet verschuift (Berend 18-12) planTxt = v => isLiveV(v) ? `Live sinds ${nlDatum(v.live_datum || v.datum)}` : isPlanV(v) ? `Drop ${dropDag(dagNr[v.id])} · 18:00` : 'Nog niet ingepland'; // dag 1..60 = volgorde van de ingeplande songs (live en sets tellen niet mee)
     const upl = {}; // uploadmoment per audiobestand = wanneer de song/set is toegevoegd
     { try { const { data: fl } = await sb.storage.from('hub-songs').list('', { limit: 1000 }); (fl || []).forEach(f => upl[f.name] = f.created_at); } catch (e) {} }
     const applyF = l => {
@@ -1066,7 +1066,7 @@ const TABS = {
           const pv = plan.slice(0, k).reverse().map(x => view.querySelector(`tr[data-id="${x}"]`)).find(Boolean);
           if (nx) nx.before(tr); else if (pv) pv.after(tr); else { const u = view.querySelector('tr.unplan'); if (u) u.before(tr); } }
         tr.dataset.drag = inPlan ? 'plan' : 'unplan'; }
-      Object.keys(dagNr).forEach(k => delete dagNr[k]); plan.forEach((x, i) => dagNr[x] = i + 1);
+      Object.keys(dagNr).forEach(k => delete dagNr[k]); plan.forEach((x, i) => dagNr[x] = liveNa + i + 1);
       view.querySelectorAll('.c-drop[data-drop-id]').forEach(dc => { const id = +dc.dataset.dropId; if (allV.find(x => x.id === id && isLiveV(x))) return; const n = dagNr[id]; dc.innerHTML = n ? dropDag(n) + ' <span class="dtime">18:00</span>' : '<span class="muted">–</span>'; });
       view.querySelectorAll('tr.sep').forEach(x => x.remove());
       const ch = allV.filter(v => !isLiveV(v) && (before[v.id][0] !== v.volgorde || before[v.id][1] !== v.ingepland));
@@ -1077,7 +1077,7 @@ const TABS = {
       if (err) TABS.Planning(MODE); };
     const moveTo = (id, pos) => { // pos = dagnummer (1..), null = niet ingepland
       const plan = allV.filter(isPlanV).map(v => v.id).filter(x => x !== id);
-      if (pos != null) plan.splice(Math.max(0, Math.min(plan.length, pos - 1)), 0, id);
+      if (pos != null) plan.splice(Math.max(0, Math.min(plan.length, pos - 1 - liveNa)), 0, id);
       return applyMove(id, plan, pos != null); };
     $('#view').querySelectorAll('.dagbtn').forEach(b => b.onclick = e => { e.stopPropagation();
       const td = b.parentElement, id = +b.dataset.dag, cur = dagNr[id] || '';
