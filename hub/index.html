@@ -16,6 +16,7 @@
   nav { display:flex; gap:2px; flex-wrap:wrap; margin-left:12px; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:14px; }
   nav button { background:none; border:0; color:var(--dim); padding:7px 14px; border-radius:10px; cursor:pointer; font-size:14px; font-weight:600; transition:background .15s,color .15s; }
   nav button:hover { color:var(--txt); background:#1f1c19; }
+  nav .navsep { width:1px; background:var(--line); margin:6px 6px; } nav button.navmore { padding:7px 10px; }
   nav button.on { color:#111; background:linear-gradient(180deg,var(--sun),#f2b31f); box-shadow:0 1px 3px rgba(0,0,0,.4); }
   .spacer { flex:1; }
   .who { color:var(--dim); font-size:13px; }
@@ -1379,10 +1380,14 @@ const TABS = {
     const losPaid = (kost || []).reduce((t, k) => t + eur(k.bedrag, k.valuta), 0);
     const totaal = aboPaid + losPaid;
     const maandNu = A.filter(x => x.status === 'actief').reduce((t, x) => t + perMaand(x), 0);
-    const maandGepland = A.filter(x => x.status === 'gepland').reduce((t, x) => t + perMaand(x), 0);
+    // Berend 19-12: per maand = alleen wat elke maand echt wordt afgeschreven; jaarabonnementen zijn vooruitbetaald en staan apart
+    const maandAf = A.filter(x => x.status === 'actief' && x.periode !== 'jaar').reduce((t, x) => t + eur(x.bedrag, x.valuta), 0);
+    const jaarA = A.filter(x => x.status === 'actief' && x.periode === 'jaar' && Number(x.bedrag) && x.sinds);
+    const renew = x => { const d = new Date(x.sinds + 'T12:00:00'); d.setFullYear(d.getFullYear() + paidCycles(x)); return d; };
+    const volg = jaarA.map(x => [renew(x), x]).sort((a, b) => a[0] - b[0])[0];
     const kpis = `<div class="kpis fin"><div class="kpi"><div class="kv">${EU(totaal)}</div><div class="kl">Totaal uitgegeven tot nu</div></div>
-      <div class="kpi"><div class="kv dim">${EU(maandNu)}</div><div class="kl">Vaste kosten per maand (nu)</div></div>
-      <div class="kpi"><div class="kv dim">${EU(maandNu + maandGepland)}</div><div class="kl">Per maand incl. gepland (${EU(maandGepland)} erbij)</div></div>
+      <div class="kpi"><div class="kv dim">${EU(maandAf)}</div><div class="kl">Per maand afgeschreven</div></div>
+      <div class="kpi"><div class="kv dim">${EU(jaarA.reduce((t, x) => t + eur(x.bedrag, x.valuta), 0))}</div><div class="kl">Jaarabonnementen, al betaald${volg ? ` · volgende: ${esc(volg[1].dienst)} ${volg[0].toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</div></div>
       <div class="kpi"><div class="kv dim">${esc(I.fal_tegoed_over || '–')}</div><div class="kl">fal.ai-tegoed over</div></div></div>`;
     const stPill = st => `<span class="pill ${st === 'actief' ? 'ok' : ''}">${esc(st)}</span>`;
     const aboRows = A.map(x => { const m = esc(JSON.stringify({ id: x.id })), c = paidCycles(x);
@@ -1416,10 +1421,14 @@ const TABS = {
 };
 
 function tabs(active) {
-  const MAIN = ['Planning', 'Shorts', 'Controle'], LABEL = { Planning: "Video's" };
-  const order = [...MAIN, ...Object.keys(TABS).filter(k => !MAIN.includes(k) && k !== 'Doelen' && k !== 'To-do'), 'Doelen', 'To-do'];
-  $('#tabs').innerHTML = order.map(k => `<button class="${k===active?'on':''}" data-k="${k}">${LABEL[k] || k}</button>`).join('');
-  $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => { location.hash = b.dataset.k; show(); });
+  // Berend 19-12: alleen Video's, Shorts, Controle en Kosten zichtbaar; de rest zit in de backend (⋯ of via #naam)
+  const MAIN = ['Planning', 'Shorts', 'Controle', 'Kosten & credits'], LABEL = { Planning: "Video's" };
+  const BACK = Object.keys(TABS).filter(k => !MAIN.includes(k));
+  const open = BACK.includes(active) || window._hubBack;
+  const btn = k => `<button class="${k===active?'on':''}" data-k="${k}">${LABEL[k] || k}</button>`;
+  $('#tabs').innerHTML = MAIN.map(btn).join('') + (open ? '<span class="navsep"></span>' + BACK.map(btn).join('') : '') + `<button class="navmore" title="Backend (Stijlen, Shots, Links, Doelen, To-do)">${open ? '‹' : '⋯'}</button>`;
+  $('#tabs').querySelectorAll('button[data-k]').forEach(b => b.onclick = () => { location.hash = b.dataset.k; show(); });
+  $('#tabs').querySelector('.navmore').onclick = () => { window._hubBack = !open; if (open && BACK.includes(active)) { location.hash = 'Planning'; show(); } else tabs(active); };
 }
 async function show() {
   let t = decodeURIComponent(location.hash.slice(1)) || 'Planning'; if (t === 'Niches') t = 'Stijlen';
