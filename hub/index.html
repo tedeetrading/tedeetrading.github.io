@@ -859,12 +859,17 @@ function goalBlock(rows, G, vraag) { // Berend 13-12: vraag + antwoord, daaronde
 function g2cell(v, g, pct) { if (v == null) return '<td class="muted">–</td>'; const ok = v >= g; return `<td class="${ok ? 'ok' : 'r'}">${ok ? '✓' : '✗'} ${Math.round(v)}${pct ? '%' : ''}</td>`; }
 function g2table(groups, G, first) { // groups: [[label, rows]]
   return `<div class="g2row"><div class="g2q" style="margin-bottom:2px">${first}</div><table class="g2t"><tr><th>${first === 'Per short' ? 'Short' : 'Kanaal'}</th><th>Kijkers</th><th>1. Na 3 s</th><th>2. Bekeken</th><th>3. Helemaal</th></tr>
-    ${groups.map(([l, rs]) => `<tr><td>${esc(l)}</td><td>${rs.reduce((a, r) => a + (r.weergaven || 0), 0)}</td>${g2cell(wavg(rs, r => r.pct_3s), G.p3)}${g2cell(wavg(rs, pctB), G.bek, 1)}${g2cell(wavg(rs, r => r.pct_voltooid), G.vol)}</tr>`).join('')}</table></div>`; }
+    ${groups.map(([l, rs]) => !rs.length ? `<tr><td>${esc(l)}</td><td class="muted" colspan="4">live · cijfers komen bij de volgende meting</td></tr>` : `<tr><td>${esc(l)}</td><td>${rs.reduce((a, r) => a + (r.weergaven || 0), 0)}</td>${g2cell(wavg(rs, r => r.pct_3s), G.p3)}${g2cell(wavg(rs, pctB), G.bek, 1)}${g2cell(wavg(rs, r => r.pct_voltooid), G.vol)}</tr>`).join('')}</table></div>`; }
 function statsView(stats, shorts, G, plat) {
   const byS = Object.fromEntries((shorts || []).map(x => [x.id, x])), last = latest(stats);
   const plats = [...new Set(last.map(r => r.platform))], P = plat !== 'alles' && !plats.includes(plat) ? 'alles' : plat;
   const rows = last.filter(r => P === 'alles' || r.platform === P);
-  const ids = [...new Set(rows.map(r => r.short_id))].sort((a, b) => String(byS[b]?.datum || '').localeCompare(String(byS[a]?.datum || '')) || String(byS[b]?.tijd || '').localeCompare(String(byS[a]?.tijd || '')));
+  // Berend 19-12: elke short die live staat hoort in de tabel, ook als er nog geen meting is
+  const nowS = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Amsterdam' }).slice(0, 16);
+  const pk = P === 'meta' ? ['instagram', 'facebook'] : [P];
+  const liveIds = (shorts || []).filter(x => x.datum && `${x.datum} ${x.tijd || '00:00'}` <= nowS && !['afgekeurd', 'concept'].includes(x.status)
+    && (P === 'alles' || pk.some(k => String(x.kanalen || '').includes(k)))).map(x => x.id);
+  const ids = [...new Set([...rows.map(r => r.short_id), ...liveIds])].sort((a, b) => String(byS[b]?.datum || '').localeCompare(String(byS[a]?.datum || '')) || String(byS[b]?.tijd || '').localeCompare(String(byS[a]?.tijd || '')));
   const upd = stats.reduce((a, r) => r.created_at > a ? r.created_at : a, '');
   const tabsP = [['alles', 'Alles'], ...plats.map(p => [p, PLAT[p] || p])].map(([k, l]) => `<button class="${k === P ? 'on' : ''}" data-gp="${k}">${l}</button>`).join('');
   // Berend 19-12: weergaven per kanaal, met logo; alleen de 4 echte kanalen. Oude 'meta'-metingen (FB+IG samen) apart vermeld.
