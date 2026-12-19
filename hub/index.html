@@ -362,6 +362,7 @@
   @media (max-width:640px) { .dit { grid-template-columns:42px 1fr auto; } .dit .dtype { grid-column:2; justify-self:start; } .dit .dn { grid-column:1 / -1; white-space:normal; } }
   /* Grafieken shorts (Berend 13-12) */
   .gwrap { max-width:900px; margin:0 auto; }
+  .vkpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin:0 0 14px; } .vkpi { cursor:pointer; } .vkpi.on { outline:2px solid var(--sun); } .vkpi .gd { font-size:12px; color:var(--dim); margin-top:2px; }
   .gkpi .kv.ok { background:none; color:#3ccf6e; } .gkpi .kv.no { background:none; color:#ff6b6b; }
   .gkpi .gd { font-size:12px; color:var(--dim); margin-top:2px; } .gkpi .gd b { font-weight:700; } .gkpi .gd b.ok { color:#3ccf6e; } .gkpi .gd b.no { color:#ff6b6b; }
   .gchart { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:12px; }
@@ -865,7 +866,11 @@ function statsView(stats, shorts, G, plat) {
   const ids = [...new Set(rows.map(r => r.short_id))].sort((a, b) => String(byS[b]?.datum || '').localeCompare(String(byS[a]?.datum || '')) || String(byS[b]?.tijd || '').localeCompare(String(byS[a]?.tijd || '')));
   const upd = stats.reduce((a, r) => r.created_at > a ? r.created_at : a, '');
   const tabsP = [['alles', 'Alles'], ...plats.map(p => [p, PLAT[p] || p])].map(([k, l]) => `<button class="${k === P ? 'on' : ''}" data-gp="${k}">${l}</button>`).join('');
-  return `<div class="gwrap">${plats.length > 1 ? `<div class="rvmode">${tabsP}</div>` : ''}
+  // Berend 19-12: per platform een KPI met totale weergaven (laatste meting per short), altijd bovenaan
+  const vsum = rs => rs.reduce((a, r) => a + (r.weergaven || 0), 0).toLocaleString('nl-NL');
+  const vk = (k, l, rs) => `<div class="kpi vkpi ${k === P ? 'on' : ''}" data-gp="${k}" title="Klik om alleen ${esc(l)} te tonen"><div class="kv">${vsum(rs)}</div><div class="kl">${esc(l)}</div><div class="gd">${new Set(rs.map(r => r.short_id)).size} shorts</div></div>`;
+  const vkpis = `<div class="kpis vkpis">${vk('alles', 'Weergaven totaal', last)}${['tiktok', 'meta', 'instagram', 'facebook', 'youtube'].filter(p => plats.includes(p)).map(p => vk(p, PLAT[p], last.filter(r => r.platform === p))).join('')}</div>`;
+  return `<div class="gwrap">${last.length ? vkpis : ''}${plats.length > 1 ? `<div class="rvmode">${tabsP}</div>` : ''}
     ${rows.length ? goalBlock(rows, G, 'Komen onze shorts door de test?') + g2table(ids.map(id => [byS[id]?.titel || 'Short ' + id, rows.filter(r => r.short_id === id)]), G, 'Per short') : '<p class="muted">Nog geen cijfers.</p>'}
     <p class="gnote">Bijgewerkt ${upd ? new Date(upd).toLocaleString('nl-NL', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '–'}. Klik bij een short in de lijst op Grafieken voor de cijfers per kanaal.</p></div>`; }
 function gLine(rows) { // weergaven per meetdag, één lijn per kanaal
