@@ -1256,7 +1256,7 @@ const TABS = {
       $('#view').innerHTML = `<h2>Controle <span class="muted" style="font-size:15px;font-weight:400">${L.length} te controleren</span></h2>
       <div class="rv"><div>
         ${isShort(it) ? `<div class="rvmode">${[['orig','Los'],['tiktok','TikTok'],['yt','Shorts'],['fb','Facebook'],['ig','Instagram']].map(([k,l]) => `<button class="${k===rvm?'on':''}" data-m="${k}" ${['yt','fb','ig'].includes(k) ? 'disabled title="Volgt: wacht op echte screenshot van de app" style="opacity:.35;cursor:not-allowed"' : ''}>${l}</button>`).join('')}</div>` : ''}
-        ${it.sid && carN(it.sid) ? `<div class="rvcar">${carHtml(it.sid, carN(it.sid))}</div>` : isShort(it) && rvm !== 'orig' ? `<div class="ph"><video id="rvv" ${it.sid ? '' : `src="review/${encodeURI(it.file)}"`} loop playsinline preload="metadata"></video>${phoneUI(rvm, it)}</div>`
+        ${it.sid && carN(it.sid) ? `<div class="rvcar">${carHtml(it.sid, carN(it.sid))}</div>` : isShort(it) && rvm !== 'orig' ? `<div class="ph"><video id="rvv" ${it.sid ? '' : `src="review/${encodeURI(it.file)}"`} loop playsinline preload="metadata"></video>${phoneUI(rvm, it)}</div><div class="seek" style="display:flex;align-items:center;gap:6px;margin-top:8px;max-width:420px"><button class="btn ghost" id="skb" title="5 s terug (←)">−5s</button><button class="btn ghost" id="skp" title="Play/pauze (spatie)">⏯</button><input type="range" id="skr" min="0" max="1000" value="0" step="1" style="flex:1"><span id="skt" class="muted" style="font:13px ui-monospace,monospace;white-space:nowrap">0:00.0 / 0:00</span><button class="btn ghost" id="skf" title="5 s vooruit (→)">+5s</button></div><p style="margin:4px 0 0"><button class="btn ghost" id="skins" title="Zet de huidige tijd in je feedback">⏱ Tijd in feedback</button></p>`
           : `<video id="rvv" ${it.sid ? '' : `src="review/${encodeURI(it.file)}"`} controls loop playsinline preload="metadata"></video>`}
       </div><div>
         <div class="muted">${isShort(it) ? 'Short' : 'Video'} · ${idx+1} / ${L.length} · <span class="dot ${stat(it.file)}" style="display:inline-block"></span> ${lab[stat(it.file)]}</div>
@@ -1295,6 +1295,20 @@ const TABS = {
       document.querySelectorAll('.rvit').forEach(b => b.onclick = () => { idx = window._rvi = +b.dataset.i; draw(); });
       document.querySelectorAll('[data-m]:not([disabled])').forEach(b => b.onclick = () => { rvm = window._rvm = b.dataset.m; draw(); });
       const ph = document.querySelector('.ph'); if (ph) ph.onclick = () => { const v = $('#rvv'); if (v) v.paused ? v.play() : v.pause(); };
+      { const v = $('#rvv'), r = $('#skr');
+        if (v && r) {
+          const f = x => { x = Math.max(0, x || 0); const m = Math.floor(x / 60), sec = x - m * 60; return m + ':' + (sec < 10 ? '0' : '') + sec.toFixed(1); };
+          const upd = () => { const d = v.duration || 0; if (!window._skdrag) r.value = d ? Math.round(v.currentTime / d * 1000) : 0; $('#skt').textContent = f(v.currentTime) + ' / ' + f(d).replace(/\.\d$/, ''); };
+          v.addEventListener('timeupdate', upd); v.addEventListener('loadedmetadata', upd); v.addEventListener('seeked', upd);
+          r.oninput = () => { window._skdrag = true; if (v.duration) v.currentTime = r.value / 1000 * v.duration; upd(); };
+          r.onchange = () => { window._skdrag = false; };
+          const jump = d => { v.currentTime = Math.min(Math.max(0, v.currentTime + d), (v.duration || 0) - 0.05); upd(); };
+          $('#skb').onclick = () => jump(-5); $('#skf').onclick = () => jump(5);
+          $('#skp').onclick = () => v.paused ? v.play() : v.pause();
+          $('#skins').onclick = () => { const ta = $('#rvfb'); ta.value = (ta.value ? ta.value.replace(/\s*$/, ' ') : '') + '[' + f(v.currentTime) + '] '; ta.focus(); };
+          window.onkeydown = e => { if (!document.getElementById('skr') || /TEXTAREA|INPUT/.test(document.activeElement.tagName) && document.activeElement.id !== 'skr') return;
+            if (e.key === 'ArrowLeft') { e.preventDefault(); jump(e.shiftKey ? -1 : -5); } else if (e.key === 'ArrowRight') { e.preventDefault(); jump(e.shiftKey ? 1 : 5); } else if (e.key === ' ') { e.preventDefault(); v.paused ? v.play() : v.pause(); } };
+        } }
       if (!$('#rvok')) return;
       $('#rvok').onclick = () => add('ok');
       $('#rvno').onclick = () => add('no', $('#rvfb').value.trim());
