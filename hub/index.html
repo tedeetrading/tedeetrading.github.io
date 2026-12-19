@@ -1421,14 +1421,10 @@ const TABS = {
 };
 
 function tabs(active) {
-  // Berend 19-12: alleen Video's, Shorts, Controle en Kosten zichtbaar; de rest zit in de backend (⋯ of via #naam)
+  // Berend 19-12: alleen Video's, Shorts, Controle en Kosten in het menu. Stijlen, Shots, Links, Doelen en To-do zijn alleen nog via #naam bereikbaar (voor de chats).
   const MAIN = ['Planning', 'Shorts', 'Controle', 'Kosten & credits'], LABEL = { Planning: "Video's" };
-  const BACK = Object.keys(TABS).filter(k => !MAIN.includes(k));
-  const open = BACK.includes(active) || window._hubBack;
-  const btn = k => `<button class="${k===active?'on':''}" data-k="${k}">${LABEL[k] || k}</button>`;
-  $('#tabs').innerHTML = MAIN.map(btn).join('') + (open ? '<span class="navsep"></span>' + BACK.map(btn).join('') : '') + `<button class="navmore" title="Backend (Stijlen, Shots, Links, Doelen, To-do)">${open ? '‹' : '⋯'}</button>`;
+  $('#tabs').innerHTML = MAIN.map(k => `<button class="${k===active?'on':''}" data-k="${k}">${LABEL[k] || k}</button>`).join('');
   $('#tabs').querySelectorAll('button[data-k]').forEach(b => b.onclick = () => { location.hash = b.dataset.k; show(); });
-  $('#tabs').querySelector('.navmore').onclick = () => { window._hubBack = !open; if (open && BACK.includes(active)) { location.hash = 'Planning'; show(); } else tabs(active); };
 }
 async function show() {
   let t = decodeURIComponent(location.hash.slice(1)) || 'Planning'; if (t === 'Niches') t = 'Stijlen';
