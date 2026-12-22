@@ -362,7 +362,7 @@
   .dmiss { font-size:12px; color:#ff6b6b; padding:4px 0; border-top:1px solid var(--line); }
   @media (max-width:640px) { .dit { grid-template-columns:42px 1fr auto; } .dit .dtype { grid-column:2; justify-self:start; } .dit .dn { grid-column:1 / -1; white-space:normal; } }
   /* Grafieken shorts (Berend 13-12) */
-  .gwrap { max-width:900px; margin:0 auto; }
+  .gwrap { max-width:1200px; margin:0 auto; }
   .vtitle { font-weight:700; margin:0 0 8px; } .vkpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin:0 0 14px; } .vkh { display:flex; align-items:center; gap:7px; font-weight:600; font-size:13px; margin-bottom:4px; } .vic { display:inline-flex; } .vic svg { width:18px; height:18px; } .vkpi { cursor:pointer; } .vkpi.on { outline:2px solid var(--sun); } .vkpi .gd { font-size:12px; color:var(--dim); margin-top:2px; }
   .gkpi .kv.ok { background:none; color:#3ccf6e; } .gkpi .kv.no { background:none; color:#ff6b6b; }
   .gkpi .gd { font-size:12px; color:var(--dim); margin-top:2px; } .gkpi .gd b { font-weight:700; } .gkpi .gd b.ok { color:#3ccf6e; } .gkpi .gd b.no { color:#ff6b6b; }
@@ -390,10 +390,10 @@
   .g2t th { color:var(--dim); font-weight:400; padding:7px 8px; } .g2t td { padding:8px; }
   .pst th small { display:block; font-size:10.5px; color:var(--dim); opacity:.75; font-weight:400; margin-top:2px; } .pst th { vertical-align:bottom; line-height:1.25; }
   .pscroll { overflow-x:auto; } .pst .pname { min-width:220px; } .pst .pname .picons { margin-left:8px; } .pst .pv { font-weight:700; font-size:14px; }
-  .pm { display:flex; align-items:center; gap:8px; min-width:110px; } .pm b { min-width:34px; font-weight:700; } .pmb { position:relative; flex:1; height:6px; background:rgba(255,255,255,.08); border-radius:3px; max-width:90px; }
+  .pm { display:flex; align-items:center; gap:8px; min-width:110px; } .pm b { min-width:34px; font-weight:700; } .pmb { position:relative; flex:1; height:6px; background:rgba(255,255,255,.08); border-radius:3px; max-width:70px; min-width:50px; }
   .pmb i { position:absolute; left:0; top:0; bottom:0; border-radius:3px; } .pmb s { position:absolute; top:-3px; bottom:-3px; width:2px; background:#fff; opacity:.7; }
   .pm.ok b, .pst .ok { color:#3ccf6e; } .pm.ok i { background:#3ccf6e; } .pm.mid b, .pst .mid { color:#ffb020; } .pm.mid i { background:#ffb020; } .pm.bad b, .pst .bad { color:#ff6b6b; } .pm.bad i { background:#ff6b6b; }
-  .pst .pood { font-size:12.5px; min-width:190px; }
+  .pst .pood { font-size:12.5px; min-width:170px; white-space:nowrap; }
   .pleg { display:flex; flex-wrap:wrap; gap:14px; font-size:11.5px; color:var(--dim); margin:2px 0 6px; } .pleg i { display:inline-block; width:10px; height:6px; border-radius:3px; margin-right:5px; vertical-align:middle; } .pleg i.ok { background:#3ccf6e; } .pleg i.mid { background:#ffb020; } .pleg i.bad { background:#ff6b6b; } .pleg s { display:inline-block; width:2px; height:10px; background:#fff; opacity:.7; margin-right:5px; vertical-align:middle; }
   .pkt { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 6px; } .pkt button { display:inline-flex; align-items:center; gap:6px; background:none; border:1px solid var(--line); color:var(--dim); border-radius:99px; padding:5px 11px; font-size:12px; cursor:pointer; } .pkt button.on { border-color:var(--sun); color:var(--txt); background:rgba(255,190,60,.1); }
   .pst th { text-align:left; } .pst .psr { cursor:pointer; border-top:1px solid var(--line); } .pst .psr:hover { background:rgba(255,255,255,.03); }
@@ -882,10 +882,10 @@ function shortTable(ids, byS, rows, G, P) { // Berend 22-12: in gewone woorden, 
   const cell = (v, g) => v == null ? '<td class="muted">–</td>' : `<td><div class="pm ${col(v, g)}"><b>${Math.round(v)}%</b><span class="pmb"><i style="width:${Math.min(100, v)}%"></i><s style="left:${g}%"></s></span></div></td>`;
   const vals = rs => [wavg(rs, r => r.pct_3s), wavg(rs, pctB), wavg(rs, r => r.pct_voltooid)];
   const oordeel = ([a, b, c]) => { if (a == null && b == null) return '<span class="muted">–</span>';
-    if (a != null && a < G.p3) return `<span class="bad">${100 - Math.round(a)} van de 100 swipen meteen weg</span>`;
-    if (b != null && b < G.bek) return `<span class="${col(b, G.bek)}">Ze kijken maar ${Math.round(b)}% van de video</span>`;
-    if (c != null && c < G.vol) return `<span class="${col(c, G.vol)}">${c < 10 ? 'Bijna niemand kijkt hem af' : Math.round(c) + ' van de 100 kijken hem af'}</span>`;
-    return '<span class="ok">✓ Haalt alle doelen</span>'; };
+    if (a != null && a < G.p3) return `<span class="bad">${100 - Math.round(a)}% swipet meteen weg</span>`;
+    if (b != null && b < G.bek) return `<span class="${col(b, G.bek)}">Kijken maar ${Math.round(b)}% van de video</span>`;
+    if (c != null && c < G.vol) return `<span class="${col(c, G.vol)}">${c < 10 ? 'Bijna niemand kijkt af' : 'Maar ' + Math.round(c) + '% kijkt af'}</span>`;
+    return '<span class="ok">✓ Alle doelen gehaald</span>'; };
   const metr = rs => { const v = vals(rs); return cell(v[0], G.p3) + cell(v[1], G.bek) + cell(v[2], G.vol) + `<td class="pood">${oordeel(v)}</td>`; };
   const views = rs => `<td class="pv">${rs.reduce((a, r) => a + (r.weergaven || 0), 0).toLocaleString('nl-NL')}</td>`;
   let S = 'nieuw'; try { S = sessionStorage.getItem('hubPsSort') || 'nieuw'; } catch (e) {}
