@@ -388,6 +388,7 @@
   .gwrap .r { color:#ff6b6b; } .gwrap .ok, .detailbox .ok { color:#3ccf6e; } .gwrap .y, .detailbox .y { color:var(--sun); } .detailbox .r { color:#ff6b6b; }
   .g2t { width:100%; border-collapse:collapse; background:none; border-radius:0; font-size:13px; margin-top:6px; }
   .g2t th { color:var(--dim); font-weight:400; padding:7px 8px; } .g2t td { padding:8px; }
+  .pkt { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 6px; } .pkt button { display:inline-flex; align-items:center; gap:6px; background:none; border:1px solid var(--line); color:var(--dim); border-radius:99px; padding:5px 11px; font-size:12px; cursor:pointer; } .pkt button.on { border-color:var(--sun); color:var(--txt); background:rgba(255,190,60,.1); }
   .pst th { text-align:left; } .pst .psr { cursor:pointer; border-top:1px solid var(--line); } .pst .psr:hover { background:rgba(255,255,255,.03); }
   .pst .pdrop { white-space:nowrap; color:var(--dim); } .pst .parr { display:inline-block; color:var(--dim); transition:transform .15s; } .pst .psr.open .parr { transform:rotate(90deg); }
   .pst .picons .ic, .pst .psub .ic { display:inline-flex; margin-right:3px; vertical-align:middle; } .pst .ic.off { opacity:.25; filter:grayscale(1); }
@@ -881,7 +882,9 @@ function shortTable(ids, byS, rows, G, P) {
     const subs = plats.map(k => { const r = rs.filter(r => r.platform === k), lab = k === 'meta' ? 'Facebook + Instagram' : (PLAT[k] || k), ic = k === 'meta' ? ICON.Facebook + ICON.Instagram : ICON[KICON[k]] || '';
       return `<tr class="psub" data-p="${id}" hidden><td></td><td><span class="ic">${ic}</span> ${esc(lab)}</td><td></td>` + (r.length ? `<td>${r.reduce((a, q) => a + (q.weergaven || 0), 0).toLocaleString('nl-NL')}</td>${metr(r)}<td class="muted">${fmtMeet(r[0].datum)}</td>` : `<td class="muted" colspan="5">nog geen cijfers van dit kanaal</td>`) + '</tr>'; }).join('');
     return main + subs; }).join('');
-  return `<div class="g2row"><div class="g2q" style="margin-bottom:2px">Per short <span class="muted" style="font-weight:400">· ${ids.length} live shorts, nieuwste drop boven · klik op een short voor de cijfers per kanaal</span></div><table class="g2t pst"><tr><th>Drop</th><th>Short</th><th>Kanalen</th><th>Weergaven</th><th>1. Na 3 s</th><th>2. Bekeken</th><th>3. Helemaal</th><th>Gemeten</th></tr>${body}</table><p class="gnote" style="margin:6px 0 0">Grijs icoon = staat op dat kanaal, maar er zijn nog geen cijfers van. Weergaven = laatste meting, alle getoonde kanalen samen.</p></div>`; }
+  const KT = [['alles', 'Alle kanalen', ''], ['tiktok', 'TikTok', 'TikTok'], ['instagram', 'Instagram', 'Instagram'], ['facebook', 'Facebook', 'Facebook'], ['youtube', 'YouTube Shorts', 'YouTube']];
+  const ktabs = `<div class="pkt">${KT.map(([k, l, ic]) => `<button class="${k === P ? 'on' : ''}" data-gp="${k}">${ic ? ICON[ic] : ''}${l}</button>`).join('')}</div>`;
+  return `<div class="g2row"><div class="g2q" style="margin-bottom:6px">Per short <span class="muted" style="font-weight:400">· je ziet nu: <b style="color:var(--txt)">${P === 'alles' ? 'alle kanalen samen' : esc(PLAT[P] || P)}</b></span></div>${ktabs}<div class="muted" style="font-size:12px;margin:2px 0 4px">Per short <span class="muted" style="font-weight:400">· ${ids.length} live shorts, nieuwste drop boven · klik op een short voor de cijfers per kanaal</span></div><table class="g2t pst"><tr><th>Drop</th><th>Short</th><th>Kanalen</th><th>Weergaven</th><th>1. Na 3 s</th><th>2. Bekeken</th><th>3. Helemaal</th><th>Gemeten</th></tr>${body}</table><p class="gnote" style="margin:6px 0 0">Grijs icoon = staat op dat kanaal, maar er zijn nog geen cijfers van. Weergaven = laatste meting, alle getoonde kanalen samen.</p></div>`; }
 function statsView(stats, shorts, G, plat) {
   const byS = Object.fromEntries((shorts || []).map(x => [x.id, x])), last = latest(stats);
   const plats = [...new Set(last.map(r => r.platform))], P = plat !== 'alles' && !plats.includes(plat) ? 'alles' : plat;
@@ -933,7 +936,7 @@ const TABS = {
       MODE === 'shorts' ? sb.from('hub_info').select('key,value').or('key.like.doel_%,key.eq.platforms_shorts,key.like.yt_%') : Promise.resolve({ data: [] })]);
     stats = stats || []; PS = {}; try { PS = JSON.parse(((dinfo || []).find(r => r.key === 'platforms_shorts') || {}).value || '{}'); } catch (e) {} const GI = Object.fromEntries((dinfo || []).filter(r => r.key.startsWith('doel_')).map(r => [r.key, +r.value]));
     const G = { bek: GI.doel_pct_bekeken ?? 70, p3: GI.doel_pct_3s ?? 65, vol: GI.doel_pct_voltooid ?? 40 };
-    let SVM = 'lijst'; try { SVM = localStorage.getItem('hubShView') || 'lijst'; } catch (e) {} let GP = 'alles'; try { GP = localStorage.getItem('hubShPlat') || 'alles'; } catch (e) {}
+    let SVM = 'lijst'; try { SVM = localStorage.getItem('hubShView') || 'lijst'; } catch (e) {} let GP = 'alles'; try { GP = sessionStorage.getItem('hubShPlat') || 'alles'; } catch (e) {}
     // ---- filter (uitklapmenu) ----
     const FK = 'hubF_' + MODE; let F = 'alles'; try { F = localStorage.getItem(FK) || 'alles'; } catch (e) {} if (F === 'vanaf') F = 'alles'; if (MODE === 'shorts' && F === 'nodate') F = 'unplan'; if (MODE === 'shorts' && !['alles','plan','unplan'].includes(F)) F = 'alles';
     const isKl = st => /klaar|ingepland|live|✅/i.test(st||'');
@@ -1032,7 +1035,7 @@ const TABS = {
       : bar("Video's: dag 1–60") + kpiHtml + `<table><tr><th class="c-thumb"></th><th>Status</th><th>Drop</th><th style="text-align:center">Kanaal</th><th>Video</th><th>Stijl</th><th>Lengte</th><th style="position:relative;width:60px"><button class="shufbtn" id="shufBtn" title="Shuffle: alles in willekeurige volgorde afspelen"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.9 3.9-1.25-1.67L13.4 6H17V3zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-3.6L5.6 8H3V6zm0 10h2.6l2.15-2.87L9 14.8 7.4 18H3v-2z"/></svg></button></th></tr>${vRows}</table>` + note;
     if (MODE === 'shorts') {
       $('#shView').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { try { localStorage.setItem('hubShView', b.dataset.v); } catch (e) {} TABS.Planning(MODE); });
-      $('#view').querySelectorAll('[data-gp]').forEach(b => b.onclick = () => { try { localStorage.setItem('hubShPlat', b.dataset.gp); } catch (e) {} TABS.Planning(MODE); });
+      $('#view').querySelectorAll('[data-gp]').forEach(b => b.onclick = () => { try { sessionStorage.setItem('hubShPlat', b.dataset.gp); } catch (e) {} TABS.Planning(MODE); });
       $('#view').querySelectorAll('.sgraf').forEach(b => b.onclick = e => { e.stopPropagation(); const x = (sh || []).find(y => y.id === +b.dataset.gid); if (x) shortStats(x, stats, G); });
       gTip($('#view'));
       if (SVM === 'graf') return; } // YouTube-tab: wel posters, afspelen en details (Berend 17-12)
