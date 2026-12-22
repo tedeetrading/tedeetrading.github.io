@@ -388,6 +388,10 @@
   .gwrap .r { color:#ff6b6b; } .gwrap .ok, .detailbox .ok { color:#3ccf6e; } .gwrap .y, .detailbox .y { color:var(--sun); } .detailbox .r { color:#ff6b6b; }
   .g2t { width:100%; border-collapse:collapse; background:none; border-radius:0; font-size:13px; margin-top:6px; }
   .g2t th { color:var(--dim); font-weight:400; padding:7px 8px; } .g2t td { padding:8px; }
+  .pst th { text-align:left; } .pst .psr { cursor:pointer; border-top:1px solid var(--line); } .pst .psr:hover { background:rgba(255,255,255,.03); }
+  .pst .pdrop { white-space:nowrap; color:var(--dim); } .pst .parr { display:inline-block; color:var(--dim); transition:transform .15s; } .pst .psr.open .parr { transform:rotate(90deg); }
+  .pst .picons .ic, .pst .psub .ic { display:inline-flex; margin-right:3px; vertical-align:middle; } .pst .ic.off { opacity:.25; filter:grayscale(1); }
+  .pst .psub td { font-size:12px; padding:5px 8px; background:rgba(255,255,255,.02); }
   @media (max-width:700px){ table.g2t { display:table; } .g2t tbody { display:table-row-group; } .g2t tr, .g2t tr:not(.sep), .g2t tr:has(th) { display:table-row !important; grid-template-areas:none; background:none; border:0; padding:0; margin:0; cursor:default; } .g2t tr::after { content:none !important; } .g2t td, .g2t th { display:table-cell !important; }
     .g2t th, .g2t td { padding:7px 4px; font-size:12px; } .g2big { font-size:24px; min-width:44px; } }
   .gnote { color:var(--dim); font-size:12px; margin:4px 0 14px; }
@@ -860,6 +864,24 @@ function g2cell(v, g, pct) { if (v == null) return '<td class="muted">–</td>';
 function g2table(groups, G, first) { // groups: [[label, rows]]
   return `<div class="g2row"><div class="g2q" style="margin-bottom:2px">${first}</div><table class="g2t"><tr><th>${first === 'Per short' ? 'Short' : 'Kanaal'}</th><th>Kijkers</th><th>1. Na 3 s</th><th>2. Bekeken</th><th>3. Helemaal</th></tr>
     ${groups.map(([l, rs]) => !rs.length ? `<tr><td>${esc(l)}</td><td class="muted" colspan="4">live · cijfers komen bij de volgende meting</td></tr>` : `<tr><td>${esc(l)}</td><td>${rs.reduce((a, r) => a + (r.weergaven || 0), 0)}</td>${g2cell(wavg(rs, r => r.pct_3s), G.p3)}${g2cell(wavg(rs, pctB), G.bek, 1)}${g2cell(wavg(rs, r => r.pct_voltooid), G.vol)}</tr>`).join('')}</table></div>`; }
+// Berend 22-12: Per short = alle live shorts op dropdatum (nieuwste boven), per short zien op welke kanalen hij staat, klik = cijfers per kanaal
+const KICON = { tiktok:'TikTok', instagram:'Instagram', facebook:'Facebook', youtube:'YouTube' };
+const fmtDrop = (d, t) => d ? new Date(d + 'T12:00').toLocaleDateString('nl-NL', { day:'numeric', month:'short' }) + (t ? ' ' + t : '') : '–';
+const fmtMeet = d => d ? new Date(d + 'T12:00').toLocaleDateString('nl-NL', { day:'numeric', month:'short' }) : '–';
+function shortTable(ids, byS, rows, G, P) {
+  const kanOf = x => String(x?.kanalen || '').split(',').map(k => k.trim().toLowerCase()).filter(k => KICON[k]);
+  const metr = rs => `${g2cell(wavg(rs, r => r.pct_3s), G.p3)}${g2cell(wavg(rs, pctB), G.bek, 1)}${g2cell(wavg(rs, r => r.pct_voltooid), G.vol)}`;
+  const body = ids.map(id => { const x = byS[id] || {}, rs = rows.filter(r => r.short_id === id);
+    const kan = kanOf(x), have = new Set(rs.map(r => r.platform));
+    const plats = P === 'alles' ? [...new Set([...kan.filter(k => !(have.has('meta') && (k === 'instagram' || k === 'facebook'))), ...have])] : [P];
+    const icons = (P === 'alles' ? kan : kan.filter(k => k === P || (P === 'meta' && (k === 'instagram' || k === 'facebook')))).map(k => `<span class="ic ${have.has(k) || (have.has('meta') && (k === 'instagram' || k === 'facebook')) ? '' : 'off'}" title="${KICON[k]}${have.has(k) || (have.has('meta') && (k === 'instagram' || k === 'facebook')) ? '' : ' · nog geen cijfers'}">${ICON[KICON[k]]}</span>`).join('');
+    const meet = rs.reduce((a, r) => r.datum > a ? r.datum : a, '');
+    const main = `<tr class="psr" data-sid="${id}" onclick="this.classList.toggle('open');this.closest('table').querySelectorAll('tr[data-p=&quot;${id}&quot;]').forEach(e=>e.hidden=!e.hidden)"><td class="pdrop">${fmtDrop(x.datum, x.tijd)}</td><td><span class="parr">▸</span> ${esc(x.titel || 'Short ' + id)}</td><td class="picons">${icons}</td>`
+      + (rs.length ? `<td>${rs.reduce((a, r) => a + (r.weergaven || 0), 0).toLocaleString('nl-NL')}</td>${metr(rs)}<td class="muted">${fmtMeet(meet)}</td>` : `<td class="muted" colspan="5">live · nog geen meting</td>`) + '</tr>';
+    const subs = plats.map(k => { const r = rs.filter(r => r.platform === k), lab = k === 'meta' ? 'Facebook + Instagram' : (PLAT[k] || k), ic = k === 'meta' ? ICON.Facebook + ICON.Instagram : ICON[KICON[k]] || '';
+      return `<tr class="psub" data-p="${id}" hidden><td></td><td><span class="ic">${ic}</span> ${esc(lab)}</td><td></td>` + (r.length ? `<td>${r.reduce((a, q) => a + (q.weergaven || 0), 0).toLocaleString('nl-NL')}</td>${metr(r)}<td class="muted">${fmtMeet(r[0].datum)}</td>` : `<td class="muted" colspan="5">nog geen cijfers van dit kanaal</td>`) + '</tr>'; }).join('');
+    return main + subs; }).join('');
+  return `<div class="g2row"><div class="g2q" style="margin-bottom:2px">Per short <span class="muted" style="font-weight:400">· ${ids.length} live shorts, nieuwste drop boven · klik op een short voor de cijfers per kanaal</span></div><table class="g2t pst"><tr><th>Drop</th><th>Short</th><th>Kanalen</th><th>Weergaven</th><th>1. Na 3 s</th><th>2. Bekeken</th><th>3. Helemaal</th><th>Gemeten</th></tr>${body}</table><p class="gnote" style="margin:6px 0 0">Grijs icoon = staat op dat kanaal, maar er zijn nog geen cijfers van. Weergaven = laatste meting, alle getoonde kanalen samen.</p></div>`; }
 function statsView(stats, shorts, G, plat) {
   const byS = Object.fromEntries((shorts || []).map(x => [x.id, x])), last = latest(stats);
   const plats = [...new Set(last.map(r => r.platform))], P = plat !== 'alles' && !plats.includes(plat) ? 'alles' : plat;
@@ -881,7 +903,7 @@ function statsView(stats, shorts, G, plat) {
   const vkpis = `<div class="vtitle">Weergaven per kanaal</div><div class="kpis vkpis">${vk('alles', 'Totaal', '', last)}${KAN.map(([k, l, ic]) => vk(k, l, ic, last.filter(r => r.platform === k))).join('')}</div>`
     + (metaR.length ? `<p class="gnote" style="margin:-6px 0 12px">Totaal = de 4 kanalen + ${nl(vsum(metaR))} weergaven van ${new Set(metaR.map(r => r.short_id)).size} oudere shorts waarvan Meta Facebook en Instagram samen telde (<span data-gp="meta" style="cursor:pointer;text-decoration:underline">bekijk</span>).</p>` : '');
   return `<div class="gwrap">${last.length ? vkpis : ''}
-    ${rows.length ? goalBlock(rows, G, 'Komen onze shorts door de test?') + g2table(ids.map(id => [byS[id]?.titel || 'Short ' + id, rows.filter(r => r.short_id === id)]), G, 'Per short') : '<p class="muted">Nog geen cijfers.</p>'}
+    ${rows.length ? goalBlock(rows, G, 'Komen onze shorts door de test?') + shortTable(ids, byS, rows, G, P) : '<p class="muted">Nog geen cijfers.</p>'}
     <p class="gnote">Bijgewerkt ${upd ? new Date(upd).toLocaleString('nl-NL', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '–'}. Klik bij een short in de lijst op Grafieken voor de cijfers per kanaal.</p></div>`; }
 function gLine(rows) { // weergaven per meetdag, één lijn per kanaal
   const ds = [...new Set(rows.map(r => r.datum))].sort(); if (ds.length < 2) return '';
