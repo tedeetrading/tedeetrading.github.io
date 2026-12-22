@@ -388,6 +388,13 @@
   .gwrap .r { color:#ff6b6b; } .gwrap .ok, .detailbox .ok { color:#3ccf6e; } .gwrap .y, .detailbox .y { color:var(--sun); } .detailbox .r { color:#ff6b6b; }
   .g2t { width:100%; border-collapse:collapse; background:none; border-radius:0; font-size:13px; margin-top:6px; }
   .g2t th { color:var(--dim); font-weight:400; padding:7px 8px; } .g2t td { padding:8px; }
+  .pst th small { display:block; font-size:10.5px; color:var(--dim); opacity:.75; font-weight:400; margin-top:2px; } .pst th { vertical-align:bottom; line-height:1.25; }
+  .pscroll { overflow-x:auto; } .pst .pname { min-width:220px; } .pst .pname .picons { margin-left:8px; } .pst .pv { font-weight:700; font-size:14px; }
+  .pm { display:flex; align-items:center; gap:8px; min-width:110px; } .pm b { min-width:34px; font-weight:700; } .pmb { position:relative; flex:1; height:6px; background:rgba(255,255,255,.08); border-radius:3px; max-width:90px; }
+  .pmb i { position:absolute; left:0; top:0; bottom:0; border-radius:3px; } .pmb s { position:absolute; top:-3px; bottom:-3px; width:2px; background:#fff; opacity:.7; }
+  .pm.ok b, .pst .ok { color:#3ccf6e; } .pm.ok i { background:#3ccf6e; } .pm.mid b, .pst .mid { color:#ffb020; } .pm.mid i { background:#ffb020; } .pm.bad b, .pst .bad { color:#ff6b6b; } .pm.bad i { background:#ff6b6b; }
+  .pst .pood { font-size:12.5px; min-width:190px; }
+  .pleg { display:flex; flex-wrap:wrap; gap:14px; font-size:11.5px; color:var(--dim); margin:2px 0 6px; } .pleg i { display:inline-block; width:10px; height:6px; border-radius:3px; margin-right:5px; vertical-align:middle; } .pleg i.ok { background:#3ccf6e; } .pleg i.mid { background:#ffb020; } .pleg i.bad { background:#ff6b6b; } .pleg s { display:inline-block; width:2px; height:10px; background:#fff; opacity:.7; margin-right:5px; vertical-align:middle; }
   .pkt { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 6px; } .pkt button { display:inline-flex; align-items:center; gap:6px; background:none; border:1px solid var(--line); color:var(--dim); border-radius:99px; padding:5px 11px; font-size:12px; cursor:pointer; } .pkt button.on { border-color:var(--sun); color:var(--txt); background:rgba(255,190,60,.1); }
   .pst th { text-align:left; } .pst .psr { cursor:pointer; border-top:1px solid var(--line); } .pst .psr:hover { background:rgba(255,255,255,.03); }
   .pst .pdrop { white-space:nowrap; color:var(--dim); } .pst .picons { white-space:nowrap; } .pst .parr { display:inline-block; color:var(--dim); transition:transform .15s; } .pst .psr.open .parr { transform:rotate(90deg); }
@@ -869,22 +876,36 @@ function g2table(groups, G, first) { // groups: [[label, rows]]
 const KICON = { tiktok:'TikTok', instagram:'Instagram', facebook:'Facebook', youtube:'YouTube' };
 const fmtDrop = (d, t) => d ? new Date(d + 'T12:00').toLocaleDateString('nl-NL', { day:'numeric', month:'short' }) + (t ? ' ' + t : '') : '–';
 const fmtMeet = d => d ? new Date(d + 'T12:00').toLocaleDateString('nl-NL', { day:'numeric', month:'short' }) : '–';
-function shortTable(ids, byS, rows, G, P) {
+function shortTable(ids, byS, rows, G, P) { // Berend 22-12: in gewone woorden, balkje tegen het doel, één zin wat het probleem is
   const kanOf = x => String(x?.kanalen || '').split(',').map(k => k.trim().toLowerCase()).filter(k => KICON[k]);
-  const metr = rs => `${g2cell(wavg(rs, r => r.pct_3s), G.p3)}${g2cell(wavg(rs, pctB), G.bek, 1)}${g2cell(wavg(rs, r => r.pct_voltooid), G.vol)}`;
-  const body = ids.map(id => { const x = byS[id] || {}, rs = rows.filter(r => r.short_id === id);
-    const kan = kanOf(x), have = new Set(rs.map(r => r.platform));
+  const col = (v, g) => v == null ? 'na' : v >= g ? 'ok' : v >= g * 0.6 ? 'mid' : 'bad';
+  const cell = (v, g) => v == null ? '<td class="muted">–</td>' : `<td><div class="pm ${col(v, g)}"><b>${Math.round(v)}%</b><span class="pmb"><i style="width:${Math.min(100, v)}%"></i><s style="left:${g}%"></s></span></div></td>`;
+  const vals = rs => [wavg(rs, r => r.pct_3s), wavg(rs, pctB), wavg(rs, r => r.pct_voltooid)];
+  const oordeel = ([a, b, c]) => { if (a == null && b == null) return '<span class="muted">–</span>';
+    if (a != null && a < G.p3) return `<span class="bad">${100 - Math.round(a)} van de 100 swipen meteen weg</span>`;
+    if (b != null && b < G.bek) return `<span class="${col(b, G.bek)}">Ze kijken maar ${Math.round(b)}% van de video</span>`;
+    if (c != null && c < G.vol) return `<span class="${col(c, G.vol)}">${c < 10 ? 'Bijna niemand kijkt hem af' : Math.round(c) + ' van de 100 kijken hem af'}</span>`;
+    return '<span class="ok">✓ Haalt alle doelen</span>'; };
+  const metr = rs => { const v = vals(rs); return cell(v[0], G.p3) + cell(v[1], G.bek) + cell(v[2], G.vol) + `<td class="pood">${oordeel(v)}</td>`; };
+  const views = rs => `<td class="pv">${rs.reduce((a, r) => a + (r.weergaven || 0), 0).toLocaleString('nl-NL')}</td>`;
+  let S = 'nieuw'; try { S = sessionStorage.getItem('hubPsSort') || 'nieuw'; } catch (e) {}
+  const score = id => { const rs = rows.filter(r => r.short_id === id); const v = vals(rs); return rs.length ? (v[0] ?? 0) / G.p3 + (v[1] ?? 0) / G.bek + (v[2] ?? 0) / G.vol : -1; };
+  const order = S === 'best' ? [...ids].sort((a, b) => score(b) - score(a)) : ids;
+  const body = order.map(id => { const x = byS[id] || {}, rs = rows.filter(r => r.short_id === id);
+    const kan = kanOf(x), have = new Set(rs.map(r => r.platform)), hasK = k => have.has(k) || (have.has('meta') && (k === 'instagram' || k === 'facebook'));
     const plats = P === 'alles' ? [...new Set([...kan.filter(k => !(have.has('meta') && (k === 'instagram' || k === 'facebook'))), ...have])] : [P];
-    const icons = (P === 'alles' ? kan : kan.filter(k => k === P || (P === 'meta' && (k === 'instagram' || k === 'facebook')))).map(k => `<span class="ic ${have.has(k) || (have.has('meta') && (k === 'instagram' || k === 'facebook')) ? '' : 'off'}" title="${KICON[k]}${have.has(k) || (have.has('meta') && (k === 'instagram' || k === 'facebook')) ? '' : ' · nog geen cijfers'}">${ICON[KICON[k]]}</span>`).join('');
+    const icons = (P === 'alles' ? kan : kan.filter(k => k === P || (P === 'meta' && (k === 'instagram' || k === 'facebook')))).map(k => `<span class="ic ${hasK(k) ? '' : 'off'}" title="${KICON[k]}${hasK(k) ? '' : ' · nog geen cijfers'}">${ICON[KICON[k]]}</span>`).join('');
     const meet = rs.reduce((a, r) => r.datum > a ? r.datum : a, '');
-    const main = `<tr class="psr" data-sid="${id}" onclick="this.classList.toggle('open');this.closest('table').querySelectorAll('tr[data-p=&quot;${id}&quot;]').forEach(e=>e.hidden=!e.hidden)"><td class="pdrop">${fmtDrop(x.datum, x.tijd)}</td><td><span class="parr">▸</span> ${esc(x.titel || 'Short ' + id)}</td><td class="picons">${icons}</td>`
-      + (rs.length ? `<td>${rs.reduce((a, r) => a + (r.weergaven || 0), 0).toLocaleString('nl-NL')}</td>${metr(rs)}<td class="muted">${fmtMeet(meet)}</td>` : `<td class="muted" colspan="5">live · nog geen meting</td>`) + '</tr>';
-    const subs = plats.map(k => { const r = rs.filter(r => r.platform === k), lab = k === 'meta' ? 'Facebook + Instagram' : (PLAT[k] || k), ic = k === 'meta' ? ICON.Facebook + ICON.Instagram : ICON[KICON[k]] || '';
-      return `<tr class="psub" data-p="${id}" hidden><td></td><td><span class="ic">${ic}</span> ${esc(lab)}</td><td></td>` + (r.length ? `<td>${r.reduce((a, q) => a + (q.weergaven || 0), 0).toLocaleString('nl-NL')}</td>${metr(r)}<td class="muted">${fmtMeet(r[0].datum)}</td>` : `<td class="muted" colspan="5">nog geen cijfers van dit kanaal</td>`) + '</tr>'; }).join('');
+    const main = `<tr class="psr" title="${meet ? 'Gemeten ' + fmtMeet(meet) : 'Nog niet gemeten'}" onclick="this.classList.toggle('open');this.closest('table').querySelectorAll('tr[data-p=&quot;${id}&quot;]').forEach(e=>e.hidden=!e.hidden)"><td class="pdrop">${fmtDrop(x.datum, x.tijd)}</td><td class="pname">${P === 'alles' ? '<span class="parr">▸</span> ' : ''}${esc(x.titel || 'Short ' + id)}${P === 'alles' ? `<span class="picons">${icons}</span>` : ''}</td>`
+      + (rs.length ? views(rs) + metr(rs) : `<td></td><td class="muted" colspan="4">Nog niet gemeten (komt bij de volgende meting)</td>`) + '</tr>';
+    const subs = P !== 'alles' ? '' : plats.map(k => { const r = rs.filter(r => r.platform === k), lab = k === 'meta' ? 'Facebook + Instagram' : (PLAT[k] || k), ic = k === 'meta' ? ICON.Facebook + ICON.Instagram : ICON[KICON[k]] || '';
+      return `<tr class="psub" data-p="${id}" hidden><td></td><td><span class="ic">${ic}</span> ${esc(lab)}</td>` + (r.length ? views(r) + metr(r) : `<td></td><td class="muted" colspan="4">Nog geen cijfers van dit kanaal</td>`) + '</tr>'; }).join('');
     return main + subs; }).join('');
   const KT = [['alles', 'Alle kanalen', ''], ['tiktok', 'TikTok', 'TikTok'], ['instagram', 'Instagram', 'Instagram'], ['facebook', 'Facebook', 'Facebook'], ['youtube', 'YouTube Shorts', 'YouTube']];
-  const ktabs = `<div class="pkt">${KT.map(([k, l, ic]) => `<button class="${k === P ? 'on' : ''}" data-gp="${k}">${ic ? ICON[ic] : ''}${l}</button>`).join('')}</div>`;
-  return `<div class="g2row"><div class="g2q" style="margin-bottom:6px">Per short <span class="muted" style="font-weight:400">· je ziet nu: <b style="color:var(--txt)">${P === 'alles' ? 'alle kanalen samen' : esc(PLAT[P] || P)}</b></span></div>${ktabs}<div class="muted" style="font-size:12px;margin:2px 0 4px">${ids.length} live shorts · nieuwste drop boven · klik op een short voor de cijfers per kanaal</div><table class="g2t pst"><tr><th>Drop</th><th>Short</th><th>Kanalen</th><th>Weergaven</th><th>1. Na 3 s</th><th>2. Bekeken</th><th>3. Helemaal</th><th>Gemeten</th></tr>${body}</table><p class="gnote" style="margin:6px 0 0">Grijs icoon = staat op dat kanaal, maar er zijn nog geen cijfers van. Weergaven = laatste meting, alle getoonde kanalen samen.</p></div>`; }
+  const ktabs = `<div class="pkt">${KT.map(([k, l, ic]) => `<button class="${k === P ? 'on' : ''}" data-gp="${k}">${ic ? ICON[ic] : ''}${l}</button>`).join('')}<span style="flex:1"></span><button class="${S === 'nieuw' ? 'on' : ''}" data-pss="nieuw">Nieuwste eerst</button><button class="${S === 'best' ? 'on' : ''}" data-pss="best">Beste eerst</button></div>`;
+  const legend = `<div class="pleg"><span><i class="ok"></i>doel gehaald</span><span><i class="mid"></i>bijna</span><span><i class="bad"></i>ver onder het doel</span><span><s></s>= doel</span></div>`;
+  return `<div class="g2row"><div class="g2q">Per short · <span style="color:var(--sun)">${P === 'alles' ? 'alle kanalen samen' : esc(PLAT[P] || P)}</span></div><div class="muted" style="font-size:12px;margin:2px 0 8px">${ids.length} shorts${P === 'alles' ? ' · klik op een short voor de cijfers per kanaal' : ''}</div>${ktabs}${legend}
+    <div class="pscroll"><table class="g2t pst"><tr><th>Drop</th><th>Short</th><th>Weergaven</th><th>Blijven hangen<small>na 3 sec · doel ${G.p3}%</small></th><th>Kijken gemiddeld<small>van de video · doel ${G.bek}%</small></th><th>Kijken hem af<small>tot het eind · doel ${G.vol}%</small></th><th>Wat is het probleem?</th></tr>${body}</table></div></div>`; }
 function statsView(stats, shorts, G, plat) {
   const byS = Object.fromEntries((shorts || []).map(x => [x.id, x])), last = latest(stats);
   const plats = [...new Set(last.map(r => r.platform))], P = plat !== 'alles' && !plats.includes(plat) ? 'alles' : plat;
@@ -1035,6 +1056,7 @@ const TABS = {
       : bar("Video's: dag 1–60") + kpiHtml + `<table><tr><th class="c-thumb"></th><th>Status</th><th>Drop</th><th style="text-align:center">Kanaal</th><th>Video</th><th>Stijl</th><th>Lengte</th><th style="position:relative;width:60px"><button class="shufbtn" id="shufBtn" title="Shuffle: alles in willekeurige volgorde afspelen"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-2.9 3.9-1.25-1.67L13.4 6H17V3zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-3.6L5.6 8H3V6zm0 10h2.6l2.15-2.87L9 14.8 7.4 18H3v-2z"/></svg></button></th></tr>${vRows}</table>` + note;
     if (MODE === 'shorts') {
       $('#shView').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { try { localStorage.setItem('hubShView', b.dataset.v); } catch (e) {} TABS.Planning(MODE); });
+      $('#view').querySelectorAll('[data-pss]').forEach(b => b.onclick = () => { try { sessionStorage.setItem('hubPsSort', b.dataset.pss); } catch (e) {} TABS.Planning(MODE); });
       $('#view').querySelectorAll('[data-gp]').forEach(b => b.onclick = () => { try { sessionStorage.setItem('hubShPlat', b.dataset.gp); } catch (e) {} TABS.Planning(MODE); });
       $('#view').querySelectorAll('.sgraf').forEach(b => b.onclick = e => { e.stopPropagation(); const x = (sh || []).find(y => y.id === +b.dataset.gid); if (x) shortStats(x, stats, G); });
       gTip($('#view'));
