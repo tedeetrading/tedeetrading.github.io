@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>relay</title>
+<p id="s">relay</p>
+<script>
+// Haalt een bestand op (URL in de hash) en geeft het door aan het venster dat deze pagina opende (TikTok-upload).
+(async () => {
+  const url = decodeURIComponent(location.hash.slice(1)); const s = document.getElementById('s');
+  const tgt = window.opener || window.parent;
+  try {
+    const r = await fetch(url); const b = await r.blob();
+    s.textContent = 'ok ' + b.size;
+    tgt.postMessage({ relayBlob: b, name: (url.split('?')[0].split('/').pop()) }, '*');
+  } catch (e) { s.textContent = 'fail ' + e.message; tgt && tgt.postMessage({ relayError: String(e) }, '*'); }
+})();
+</script>
